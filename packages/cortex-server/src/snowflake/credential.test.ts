@@ -1,11 +1,14 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest'
+import { decodeJwt, generateKeyPair, exportPKCS8 } from 'jose'
 import {
   parseSnowflakeHost,
   resolveSnowflakeHostMode,
+  signSnowflakeKeyPairJwt,
   snowflakeBase,
   snowflakeHeaders,
+  snowflakePublicKeyFingerprint,
   type SnowflakeCredential,
 } from './credential.js'
 
@@ -104,5 +107,23 @@ describe('parseSnowflakeHost', () => {
     'https://sf.internal/',
   ])('rejects %j', (raw) => {
     expect(() => parseSnowflakeHost(raw)).toThrow(/SNOWFLAKE_HOST/)
+  })
+})
+
+describe('signSnowflakeKeyPairJwt', () => {
+  it('signs an RS256 JWT whose iss/sub carry the SHA256 fingerprint and whose exp is bounded', async () => {
+    const { privateKey } = await generateKeyPair('RS256')
+    const pem = await exportPKCS8(privateKey)
+    const fp = snowflakePublicKeyFingerprint(pem)
+    const jwt = await signSnowflakeKeyPairJwt({
+      account: 'myorg-myaccount',
+      user: 'svc_user',
+      privateKeyPem: pem,
+      lifetimeS: 120,
+    })
+    const claims = decodeJwt(jwt)
+    expect(claims.iss).toBe(`MYORG-MYACCOUNT.SVC_USER.SHA256:${fp}`)
+    expect(claims.sub).toBe('MYORG-MYACCOUNT.SVC_USER')
+    expect((claims.exp as number) - (claims.iat as number)).toBe(120)
   })
 })

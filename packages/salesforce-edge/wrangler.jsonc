@@ -1,0 +1,15 @@
+{
+  "name": "agents-embed-salesforce",
+  "main": "src/workers/index.ts",
+  "compatibility_date": "2025-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "preview_urls": false,
+  "env": {
+    "privatelink": {
+      "name": "agents-embed-salesforce",
+      "preview_urls": false,
+      "vars": { "SPCS_UPSTREAM": "vpc" },
+      "vpc_services": [{ "binding": "SPCS_VPC", "service_id": "REPLACE_WITH_VPC_SERVICE_ID", "remote": true }]
+    }
+  }
+}

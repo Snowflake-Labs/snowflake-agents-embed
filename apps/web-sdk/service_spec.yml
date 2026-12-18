@@ -1,0 +1,57 @@
+# CREATE SERVICE spec for web-sdk-server. Used only by `deploy-spcs.sh --create`, which renders a temp copy:
+# <your-account> and WEB_SDK_AUTH_MODE from apps/web-sdk/.env, the CONFIG schema from SECRET_SCHEMA, the
+# WEB_SDK_TENANTS secret when tenants are configured, and for keypair-service WEB_SDK_ALLOW_KEYPAIR, SNOWFLAKE_USER
+# and the SNOWFLAKE_PRIVATE_KEY secret. Later deploys alter the live spec (DESCRIBE SERVICE), so edit the env block
+# there or recreate the service. Write-back is on here: the admin ceiling allows the kinds below and each embedder's
+# allowedActions narrows them (default-deny when unset). ALLOWED_ORIGIN is the edge origin, not the embedding page.
+# No credential lives in this file (secrets come from Snowflake SECRET objects).
+spec:
+  containers:
+    - name: agents-websdk-app
+      image: /agents_websdk_app_db/public/image_repo/agents-websdk-app:latest
+      env:
+        WEB_SDK_AUTH_MODE: embedder-jwt
+        SNOWFLAKE_ACCOUNT: <your-account>
+        WEB_SDK_ACTION_CEILING: navigate,openUrl,setFilter
+        WEB_SDK_ALLOW_PAGE_CONTEXT: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        - snowflakeSecret:
+            objectName: AGENTS_WEBSDK_APP_DB.CONFIG.WEB_SDK_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: WEB_SDK_SHARED_SECRET
+        - snowflakeSecret:
+            objectName: AGENTS_WEBSDK_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_WEBSDK_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: AGENTS_WEBSDK_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

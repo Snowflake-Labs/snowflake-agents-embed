@@ -6,16 +6,26 @@ Operator path for Snowflake Agents for Teams (Unofficial): SPCS server, the edge
 
 The Teams tab and the edge Worker share one origin, so the Single Page Application (SPA) stays on relative `/api/*` and the Worker attaches `SPCS_PAT` and `SPCS_BASE` server-side. See [`packages/tab/.env.production`](../../packages/tab/.env.production) and [`packages/teams-edge/src/core/api-proxy.ts`](../../packages/teams-edge/src/core/api-proxy.ts). Auth modes and token lifetime: [authentication-patterns.md](../authentication-patterns.md).
 
-Already on a `*.pages.dev` host from an earlier install? It keeps working; move to a Worker with [§ 6](#6-pages-to-worker-cutover). Need Snowflake to stay off the public internet? The default install is `NETWORK_MODE=public`; [teams-private-connectivity.md](teams-private-connectivity.md) adds `hybrid` and `privatelink`.
+Already on a `*.pages.dev` host from an earlier install? It keeps working; move to a Worker with [Appendix A](#appendix-a-pages-to-worker-cutover). Need Snowflake to stay off the public internet? The default install is `NETWORK_MODE=public`; [teams-private-connectivity.md](teams-private-connectivity.md) adds `hybrid` and `privatelink`.
+
+Teams has two installs. **Path A** (this guide) runs [`bootstrap-dev-spcs.sql`](../../apps/teams/scripts/bootstrap-dev-spcs.sql), then [`create-bot.sh`](../../apps/teams/scripts/create-bot.sh), [`deploy-spcs.sh`](../../apps/teams/scripts/deploy-spcs.sh) and [`deploy-tab.sh`](../../apps/teams/scripts/deploy-tab.sh). It does not install the application object: `deploy-spcs.sh` builds an image **and** rolls the standalone `AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS` service, never `AGENTS_TEAMS_APP.CONFIG.AGENTS_TEAMS`. **Path B** (the Native App `AGENTS_TEAMS_APP`) uses [§ 6](#6-native-app-path-b) instead and never runs those two scripts.
+
+The SPCS ingress URL, the Worker origin (`TAB_BASE_HOST`) and the bot messaging endpoint (`https://<TAB_BASE_HOST>/api/bot/messages`) look interchangeable and are not. Each step below names the one it needs.
+
+Leftover objects from an earlier standalone install (the `AGENTS_TEAMS` service, `COWORK_COMPUTE_POOL`, account-level `COWORK_*_EAI` or `AGENTS_TEAMS_EAI`, `CORTEX_TEAMS_OAUTH`) block a fresh install. Drop them with the list in [§ 9](#9-tear-down) (Path A) or [B.6](teams-native-app.md#b6-tear-down-path-b) (Path B), or for Path B grant the application `USAGE` on the existing EAI when Create Service asks ([B2](teams-native-app.md#b2-create-service-needs-usage-on-agents_teams_eai)).
 
 ## Contents
 
 1. [Extra prerequisites](#1-extra-prerequisites)
 2. [Install (standalone SPCS)](#2-install-standalone-spcs)
 3. [Teams app](#3-teams-app)
-4. [Verify](#4-verify)
-5. [Tear down](#5-tear-down)
-6. [Pages to Worker cutover](#6-pages-to-worker-cutover) (existing `*.pages.dev` installs)
+4. [Auth modes](#4-auth-modes)
+5. [Network modes](#5-network-modes)
+6. [Native App (Path B)](#6-native-app-path-b)
+7. [Verify](#7-verify)
+8. [Operations](#8-operations)
+9. [Tear down](#9-tear-down)
+- [Appendix A. Pages to Worker cutover](#appendix-a-pages-to-worker-cutover) (existing `*.pages.dev` installs)
 
 Other Teams docs:
 
@@ -48,7 +58,7 @@ Minimum `apps/teams/.env` for Teams / Cloudflare Worker:
 
 `APPS_API_HOST` is `apps-api.c1.<region>.<cloud>.app.snowflake.com` (for example `apps-api.c1.eu-west-2.aws.app.snowflake.com`). There's no SQL function that returns it directly — run `SELECT CURRENT_REGION();` (e.g. `AWS_EU_WEST_2`), lowercase the part before the first `_` as `<cloud>` and the rest with `_` → `-` as `<region>`, then substitute into the template above. `c1` is a deployment "cell" and is correct for the vast majority of accounts; if the security integration is configured but the bot can't resolve/call it, confirm the real value in Snowsight's browser DevTools → Network tab (any Native Apps/Marketplace page) by finding the host of the `apps-api...` requests Snowsight itself makes. `SNOWFLAKE_SCOPE` must be lowercase `api://<id>/session:role-any`.
 
-![Azure portal: tenant Overview](../images/prereq-03-azure-tenant.png)
+![Azure portal: tenant Overview](images/prereq-03-azure-tenant.png)
 
 > Microsoft Entra ID → Overview. Capture Tenant ID.
 
@@ -95,6 +105,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH SET
   EXTERNAL_OAUTH_JWS_KEYS_URL = 'https://login.microsoftonline.com/<AZURE_TENANT_ID>/discovery/v2.0/keys'
   EXTERNAL_OAUTH_AUDIENCE_LIST = ('api://<SNOWFLAKE_ENTRA_APP_ID>', '<SNOWFLAKE_ENTRA_APP_ID>')
   EXTERNAL_OAUTH_TOKEN_USER_MAPPING_CLAIM = ('upn')
+  EXTERNAL_OAUTH_BLOCKED_ROLES_LIST = ('ACCOUNTADMIN', 'ORGADMIN', 'SECURITYADMIN', 'SYSADMIN')
   EXTERNAL_OAUTH_ANY_ROLE_MODE = 'ENABLE';
 ```
 
@@ -219,7 +230,7 @@ Cortex Agents resolve permissions from the user's **default** role, so the role 
 - The service PAT must be minted with `ROLE_RESTRICTION`, and a recreated service changes the ingress host, so re-run `set-edge-secrets.sh`, `deploy-tab.sh` and the manifest step.
 - **Known feature gap:** bot-channel per-user Snowflake identity (Bot Framework SSO) is not implemented. In `production` the bot fails closed with a single error message; use the tab for chat.
 - **Snowflake token stays at the edge (F3):** `/token/exchange` returns only `{ edgeSession, expiresIn }`. The edge session is an encrypted JWE (key derived from `EDGE_SESSION_SECRET`) that carries the Snowflake token; the `/api/*` proxy decrypts it per request and sets `X-User-Access-Token`. The browser never sees the Snowflake token, so XSS or extension access cannot lift it. Rotating `EDGE_SESSION_SECRET` (or redeploying this change) invalidates existing sessions; users just re-sign-in.
-- **Fixed role instead of role-any (F2):** set `SNOWFLAKE_OAUTH_ROLE=<ROLE>` in `apps/teams/.env` before running `fill-dev-secrets.sh` / `set-edge-secrets.sh`. The scope becomes `api://<SNOWFLAKE_ENTRA_APP_ID>/session:role:<ROLE>` (the Entra Snowflake app must expose it) and the integration gets `EXTERNAL_OAUTH_ANY_ROLE_MODE = 'DISABLE'`. On an installed native app, update the `SNOWFLAKE_SCOPE` secret and the Worker secret first (`set-edge-secrets.sh`, then `deploy-tab.sh`), then `CALL AGENTS_TEAMS_APP.CONFIG.SET_ANY_ROLE_MODE('DISABLE')`. Left blank, the install default stays role-any, mitigated by `upn`-only mapping, `BLOCKED_ROLES_LIST` and restricted per-user network policies.
+- **Fixed role instead of role-any (F2):** set `SNOWFLAKE_OAUTH_ROLE=<ROLE>` in `apps/teams/.env` before running `fill-dev-secrets.sh` / `set-edge-secrets.sh`. The scope becomes `api://<SNOWFLAKE_ENTRA_APP_ID>/session:role:<ROLE>` (the Entra Snowflake app must expose it) and the integration gets `EXTERNAL_OAUTH_ALLOWED_ROLES_LIST = ('<ROLE>')` and `EXTERNAL_OAUTH_ANY_ROLE_MODE = 'DISABLE'`. On an installed native app, update the `SNOWFLAKE_SCOPE` secret and the Worker secret first (`set-edge-secrets.sh`, then `deploy-tab.sh`), then `CALL AGENTS_TEAMS_APP.CONFIG.SET_ANY_ROLE_MODE('DISABLE')`. Left blank, the install default stays role-any, mitigated by `upn`-only mapping, `BLOCKED_ROLES_LIST` and restricted per-user network policies.
 
 ```bash
 bash apps/teams/scripts/set-edge-secrets.sh
@@ -266,11 +277,11 @@ bash apps/teams/scripts/deploy-tab.sh            # privatelink: deploy-tab.sh --
 
    No Azure Bot yet? Run `bash packages/teams-manifest/zip.sh --tab-only` and upload `agents-teams-app-tab-only.zip` instead. It drops the bot, message extension and channel tab, so it works as a personal app only. Create the bot with `create-bot.sh` and upload the full zip (bumping the manifest version) to use channels and chat.
 
-   ![Teams: Manage your apps, Upload an app dialog](../images/teams-02a-sideload-upload.png)
+   ![Teams: Manage your apps, Upload an app dialog](images/teams-02a-sideload-upload.png)
 
    Choose **Upload a customised app** and select the zip. Teams then shows the app details page; select **Add**.
 
-   ![Teams: Snowflake Agent (Unofficial) app details with the Add button](../images/teams-02b-sideload-add.png)
+   ![Teams: Snowflake Agent (Unofficial) app details with the Add button](images/teams-02b-sideload-add.png)
 
    `zip.sh` runs `generate.mjs`, which writes a gitignored `manifest.json` from `apps/teams/.env` (`TEAMS_APP_ID`, `BOT_APP_ID`, `TAB_BASE_HOST`, `SPCS_INGRESS_HOST`). Update `SPCS_INGRESS_HOST` first (`SHOW ENDPOINTS IN SERVICE AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS`). A leftover hostname from a previous install will not match the new ingress. With `NETWORK_MODE=privatelink` in `apps/teams/.env`, `generate.mjs` leaves `SPCS_INGRESS_HOST` out of `validDomains` (Teams never loads the private ingress) and does not need it.
 3. Open the **personal tab**. Teams SSO → Entra JWT → edge `/token/exchange` (OBO) → Snowflake-audience token → same-origin `/api/*`. Hard-refresh Teams (Cmd+Shift+R) after a sideload.
@@ -278,7 +289,46 @@ bash apps/teams/scripts/deploy-tab.sh            # privatelink: deploy-tab.sh --
 
 ---
 
-## 4. Verify
+## 4. Auth modes
+
+The server reads `TEAMS_AUTH_MODE` (legacy `AUTH_MODE`):
+
+| Mode | Use | Identity | Browser holds |
+| --- | --- | --- | --- |
+| `production` | Every real install | Signed-in Entra user (tab, OBO) or linked Entra user (bot) | Encrypted edge session |
+| `local-oauth` | Local dev | Signed-in Entra user (OBO) | Raw Snowflake OAuth token |
+| `local-pat` | Local dev | PAT owner | PAT |
+
+The server refuses `local-pat` and `local-oauth` when `NODE_ENV=production` or it binds to a non-loopback address, unless `ALLOW_INSECURE_AUTH_MODE=1` (CI smoke test only). External OAuth maps the Entra `upn` claim only to `login_name`. Flows, token lifetimes and the bot link: [authentication-patterns.md § Microsoft Teams](../authentication-patterns.md#microsoft-teams).
+
+---
+
+## 5. Network modes
+
+`NETWORK_MODE` in `apps/teams/.env` selects the container host mode and the Worker environment:
+
+| Mode | Snowflake reachability | Edge |
+| --- | --- | --- |
+| `public` (default) | Public ingress and egress | Public Worker |
+| `hybrid` | Snowflake logins restricted to private connectivity and the compute pool; public SPCS ingress stays | Public Worker |
+| `privatelink` (preview, not yet validated) | Private ingress only | Worker with the `SPCS_VPC` Workers VPC binding (`deploy-tab.sh --privatelink`); fails closed if the binding is missing |
+
+The edge verifies the Bot Connector JWT in every mode. Setup, network policies and tear down: [teams-private-connectivity.md](teams-private-connectivity.md), with the shared steps in [private-connectivity.md](../private-connectivity.md).
+
+---
+
+## 6. Native App (Path B)
+
+Use [teams-native-app.md](teams-native-app.md) to package the Native App (Provider) or install a published listing (Consumer); the generic steps are in [master guide § 7](../install-guide.md#7-native-app-path-b). Differences from Path A:
+
+- No `bootstrap-dev-spcs.sql` and no `deploy-spcs.sh`. The image goes to `NA_IMAGE_REPO` at `/agents_teams_app_db/public/na_image_repo/agents-teams-app:latest`, and `./scripts/native-app-release.sh teams v1` releases it.
+- A consumer role cannot `ALTER` an app-owned secret. Secrets are written by the Streamlit wizard or `CALL AGENTS_TEAMS_APP.CONFIG.SET_SECRET(...)`, not `ALTER SECRET`.
+- The `EXTERNAL_ACCESS` app specification must be approved before the server can reach Snowflake or Entra ([B.2](teams-native-app.md#b2-pending-spec-and-leftover-eai)).
+- The edge Worker is the same as Path A ([B.4](teams-native-app.md#b4-cloudflare-worker)).
+
+---
+
+## 7. Verify
 
 Open the personal tab, complete SSO, confirm the agent list loads, ask a question, confirm the answer **streams** (thinking steps / tokens arriving over time), not a single dump after 20s. Then @mention the app in a channel or group chat and confirm it replies (sign-in card on first use; [§ 3](#3-teams-app) step 4).
 
@@ -295,7 +345,20 @@ Anything else fails? See [teams-troubleshooting.md](teams-troubleshooting.md).
 
 ---
 
-## 5. Tear down
+## 8. Operations
+
+- **New server build:** `bash apps/teams/scripts/deploy-spcs.sh` (Path A) rolls the service onto the new image digest and runs `smoke-test.sh`. `--no-build` reuses the pushed image. Path B: release a new version, then **Roll service** on wizard tab 9 (or `CALL AGENTS_TEAMS_APP.CONFIG.ROLL_SERVER_SERVICE('<cdn_origin>')`).
+- **Edge secrets changed:** `set-edge-secrets.sh`, then `deploy-tab.sh` (a `secret put` alone leaves warm isolates).
+- **Entra secret rotation:** `bash apps/teams/scripts/rotate-entra-secret.sh --obo` or `--bot`.
+- **Edge host changed:** rebuild and re-upload the Teams app zip ([§ 3](#3-teams-app)) and move the bot endpoint (`set-bot-endpoint.sh`).
+- **Post-deploy check:** `bash apps/teams/scripts/smoke-test.sh -c <snow connection>` (read-only: edge 400/401/200, service READY, CORS, Entra URI, manifest host). It takes `-c`, not `CONN=`. The Entra and Bot checks SKIP when `az` is signed in to another tenant; run `az login --tenant $AZURE_TENANT_ID` first.
+- **Container log:** see [teams-troubleshooting.md](teams-troubleshooting.md) diagnostics (`SYSTEM$GET_SERVICE_LOGS('AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS',0,'agents-teams-app',400)`).
+
+---
+
+## 9. Tear down
+
+A throwaway e2e run stack (names carry `E2E_<RUN>`) is removed with `bash apps/teams/scripts/teardown.sh <run> plan`, then `down --yes`, then `plan --verify`; see the [teams-teardown](../../skills/teams-teardown/SKILL.md) skill. The steps below are for the long-lived install. The script and the skill delete only the Azure Bot resource and keep `agents-teams-rg`.
 
 Installed as a Native App? Use [B.6](teams-native-app.md#b6-tear-down-path-b) instead; do **not** run `snow app teardown` for this install.
 
@@ -334,7 +397,7 @@ Then revoke the PAT itself: `ALTER USER <pat-user> REMOVE PROGRAMMATIC ACCESS TO
 
 ---
 
-## 6. Pages to Worker cutover
+## Appendix A. Pages to Worker cutover
 
 This section applies to installs whose `TAB_BASE_HOST` is a `*.pages.dev` host from before the edge moved to a Worker. The Pages project keeps serving until you retire it, but `deploy-tab.sh` now deploys only the Worker, so edge fixes reach users only after the cutover. A Pages Function also cannot use a Workers VPC binding, so `privatelink` ([§ 7](teams-private-connectivity.md)) needs the Worker.
 
@@ -354,7 +417,7 @@ Four things are pinned to the edge host: the Entra Application ID URI, the Teams
    bash apps/teams/scripts/deploy-tab.sh
    ```
 
-   Check that `https://<new-host>/` serves the tab and that the edge probe ([§ 4](#4-verify)) on the new host returns `401` ([T6](teams-troubleshooting.md#t6-api-fails-at-the-edge-or-the-ingress)). `BOT_LINKS` keeps the same KV id, and `set-edge-secrets.sh` reuses `EDGE_SESSION_SECRET` and `BOT_LINK_SECRET` from `apps/teams/.env`. Existing bot links therefore keep working on the new host. Tab users sign in again silently on first load, because the browser keeps the edge session per origin.
+   Check that `https://<new-host>/` serves the tab and that the edge probe ([§ 7](#7-verify)) on the new host returns `401` ([T6](teams-troubleshooting.md#t6-api-fails-at-the-edge-or-the-ingress)). `BOT_LINKS` keeps the same KV id, and `set-edge-secrets.sh` reuses `EDGE_SESSION_SECRET` and `BOT_LINK_SECRET` from `apps/teams/.env`. Existing bot links therefore keep working on the new host. Tab users sign in again silently on first load, because the browser keeps the edge session per origin.
 3. **Rebuild the manifest** for the new host. `generate.mjs` writes `validDomains`, `webApplicationInfo` and the tab URLs from `TAB_BASE_HOST`. If the app is published in the org catalog, first raise `version` in [`manifest.template.json`](../../packages/teams-manifest/manifest.template.json), because Teams Admin Center does not accept an update with the same version:
 
    ```bash

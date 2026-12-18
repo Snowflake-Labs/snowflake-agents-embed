@@ -20,10 +20,10 @@ set -euo pipefail
 # custom-domain route to the rendered config so every deploy keeps it.
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 die() { echo "✗  $*" >&2; exit 1; }
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/preflight.sh"
 env_get() {
   local key="$1" raw
   [[ -f "$ENV_FILE" ]] || return 0
@@ -69,20 +69,7 @@ case "$NETWORK_MODE" in
 esac
 
 # Keep in lockstep with set-edge-secrets.sh so the deploy hits the Worker holding the secrets.
-if [[ -z "$EDGE_WORKER_NAME" && -n "$TAB_BASE_HOST" ]]; then
-  host="${TAB_BASE_HOST#https://}"
-  host="${host#http://}"
-  host="${host%%/*}"
-  case "$host" in
-    *.workers.dev) EDGE_WORKER_NAME="${host%%.*}" ;;
-    *.pages.dev)   EDGE_WORKER_NAME="${host%.pages.dev}" ;;
-  esac
-fi
-EDGE_WORKER_NAME="${EDGE_WORKER_NAME:-agents-embed-teams}"
-if [[ ! "$EDGE_WORKER_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
-  echo "EDGE_WORKER_NAME \"${EDGE_WORKER_NAME}\" is not a valid Worker name (lowercase letters, digits, hyphens)" >&2
-  exit 1
-fi
+EDGE_WORKER_NAME="$(resolve_worker_name "$EDGE_WORKER_NAME" "$TAB_BASE_HOST" agents-embed-teams)"
 
 EDGE_DIR="${REPO_ROOT}/packages/teams-edge"
 WRANGLER_TEMPLATE="${EDGE_DIR}/wrangler.jsonc"

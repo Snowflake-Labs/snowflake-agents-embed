@@ -1,0 +1,18 @@
+{
+  "name": "superstore-web-sdk-demo-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:page": "cd ../react-portal && VITE_DEV_JWT=1 DEV_JWT_SUBJECT=unused DEV_JWT_ROLE=unused VITE_EDGE_URL=${EDGE_URL:?set EDGE_URL to your deployed Web SDK edge origin} npx vite build --outDir ../demo-worker/public --emptyOutDir",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run prepare:page && wrangler deploy"
+  },
+  "dependencies": { "jose": "^5.10.0" },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261006.1",
+    "typescript": "^5.9.0",
+    "vitest": "^5.0",
+    "wrangler": "4.149.0"
+  }
+}

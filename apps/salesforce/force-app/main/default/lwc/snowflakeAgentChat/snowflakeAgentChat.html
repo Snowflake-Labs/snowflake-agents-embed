@@ -1,0 +1,19 @@
+<template>
+    <div class="shell" style={shellStyle}>
+        <template lwc:if={error}>
+            <div class="notice" role="alert">{error}</div>
+        </template>
+        <template lwc:elseif={src}>
+            <iframe
+                class="frame"
+                title="Snowflake Agents"
+                src={src}
+                allow="clipboard-write"
+                onload={handleLoad}
+            ></iframe>
+        </template>
+        <template lwc:else>
+            <div class="notice">Loading Snowflake Agents…</div>
+        </template>
+    </div>
+</template>

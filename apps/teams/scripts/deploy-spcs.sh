@@ -39,11 +39,7 @@ LOCAL_IMAGE="${LOCAL_IMAGE:-agents-teams-app:latest}"
 READY_TIMEOUT_SECS="${READY_TIMEOUT_SECS:-180}"
 
 # ── Colours / helpers ─────────────────────────────────────────────────────────
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-warn() { echo -e "${YELLOW}!  $*${NC}"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 # ── Args ──────────────────────────────────────────────────────────────────────
 CONN=""; DO_BUILD=1; VALIDATE=1
@@ -58,7 +54,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 SNOW=(snow)
-[[ -n "$CONN" ]] && SNOW=(snow -c "$CONN")
+# -c before the subcommand is rejected by snow 3.x; select the connection by env var.
+[[ -n "$CONN" ]] && export SNOWFLAKE_DEFAULT_CONNECTION_NAME="$CONN"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
@@ -67,7 +64,7 @@ if (( VALIDATE )); then
   step "Validating apps/teams/.env"
   bash "$REPO_ROOT/apps/teams/scripts/validate-env.sh" || die "validate-env.sh failed; fix the errors above (or --skip-validate)"
 fi
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 
 if [[ -f "$ENV_FILE" ]]; then
   # Load into this shell only; export the handful of keys child processes need
@@ -84,8 +81,8 @@ fi
 : "${SNOWFLAKE_ACCOUNT:?SNOWFLAKE_ACCOUNT is not set — see apps/teams/.env.example}"
 : "${TAB_BASE_URL:?TAB_BASE_URL is not set — see apps/teams/.env.example}"
 TAB_HOST="${TAB_BASE_URL#https://}"; TAB_HOST="${TAB_HOST#http://}"; TAB_HOST="${TAB_HOST%%/*}"
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/preflight.sh"
 case "$TAB_HOST" in *.pages.dev) warn "TAB_BASE_URL is a legacy pages.dev host; deploy-tab.sh now deploys a Worker. See docs/teams/teams-install.md section 6." ;; esac
 # Optional. When set, step 4 also forces SNOWFLAKE_HOST_MODE and
 # capabilities.securityContext.enableCustomCredentials to match; when unset the

@@ -1,0 +1,21 @@
+{
+  "_version": "1.58.0",
+  "sap.app": {
+    "id": "sfagents.workzone.plugin",
+    "type": "component",
+    "title": "Snowflake Agents (Unofficial)",
+    "description": "Snowflake Cortex agents in SAP Build Work Zone",
+    "applicationVersion": { "version": "0.1.0" }
+  },
+  "sap.cloud": { "service": "sfagents" },
+  "sap.flp": { "type": "plugin" },
+  "sap.ui": { "technology": "UI5", "deviceTypes": { "desktop": true, "tablet": true, "phone": false } },
+  "sap.ui5": {
+    "dependencies": { "minUI5Version": "1.120.0", "libs": { "sap.ui.core": {}, "sap.m": {} } },
+    "resources": { "css": [{ "uri": "css/style.css" }] },
+    "config": {
+      "edgeOrigin": "https://edge.example",
+      "tokenPath": "edge/session/xsuaa"
+    }
+  }
+}

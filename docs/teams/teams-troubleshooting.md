@@ -8,7 +8,7 @@ Failures you can hit while installing or using Snowflake Agents for Teams (Unoff
 - Every `/api/*` call except `/token/exchange` needs a valid `X-Edge-Session`; the proxy then attaches `SPCS_PAT`.
 - `/token/exchange` needs a real Entra token in `entraToken` (Teams SSO), and is limited to 30/min per IP and 10/min per identity (429 with `Retry-After`).
 
-So the edge probe in [teams-install.md § 4](teams-install.md#4-verify) gets the edge's own `401`, and scripts that omit `Origin` or `entraToken` fail with `Forbidden origin`; see [T11](#t11-forbidden-origin-on-api) and [T12](#t12-429-too-many-requests-on-tokenexchange).
+So the edge probe in [teams-install.md § 7](teams-install.md#7-verify) gets the edge's own `401`, and scripts that omit `Origin` or `entraToken` fail with `Forbidden origin`; see [T11](#t11-forbidden-origin-on-api) and [T12](#t12-429-too-many-requests-on-tokenexchange).
 
 ## How to read this section
 
@@ -203,7 +203,7 @@ Paste the `token_secret` into `SNOWFLAKE_PAT=` in `apps/teams/.env` (no whitespa
 2. Set `SPCS_INGRESS_HOST=<that host, no scheme>` in `apps/teams/.env` (in `privatelink`, set `SPCS_BASE=https://<privatelink_ingress_url>` instead).
 3. `bash apps/teams/scripts/set-edge-secrets.sh`, then `bash apps/teams/scripts/deploy-tab.sh`.
 
-**Verify.** Reload the tab. In the browser network panel `GET /api/threads?page_size=20` is 200, and the agent list loads. The edge probe in [teams-install.md § 4](teams-install.md#4-verify) cannot show this fix: it returns `401` before the proxy builds the upstream URL, so it passes even with a placeholder `SPCS_BASE`.
+**Verify.** Reload the tab. In the browser network panel `GET /api/threads?page_size=20` is 200, and the agent list loads. The edge probe in [teams-install.md § 7](teams-install.md#7-verify) cannot show this fix: it returns `401` before the proxy builds the upstream URL, so it passes even with a placeholder `SPCS_BASE`.
 
 ### I18. `set-bot-endpoint.sh`: could not resolve Bot Service
 
@@ -229,6 +229,8 @@ Paste the `token_secret` into `SNOWFLAKE_PAT=` in `apps/teams/.env` (no whitespa
 
 **Fix.** `bash apps/teams/scripts/create-bot.sh` shows whether the bot exists and the Teams channel is on; add `--apply` to create what is missing. `smoke-test.sh` has a Bot check. If you only want the tab, build a tab-only package instead of a bot.
 
+**Note.** `smoke-test.sh` reads Entra and the bot through `az`, which sees only its signed-in tenant. When `az account show` is in another tenant than `AZURE_TENANT_ID`, the Entra and Bot checks print `SKIP` with the `az login --tenant` command to run; they are not evidence that the app or bot is missing.
+
 ### I21. `CREATE SERVICE`: Secret ... does not exist or not authorized
 
 **Symptom.** `create-dev-service.sql` fails as SYSADMIN with `Secret 'AGENTS_TEAMS_APP_DB.CONFIG.<NAME>' does not exist or not authorized`, although the secret exists.
@@ -251,11 +253,11 @@ The tab is reachable, but something fails once a user signs in or chats. A fresh
 
 **Symptom.** Teams sign-in fails with `AADSTS500011` (resource principal `api://<host>/<id>` not found), or the tab shows Cloudflare "Nothing is here yet".
 
-![Cloudflare Pages: Nothing is here yet](../images/error-nothing-here.png)
+![Cloudflare Pages: Nothing is here yet](images/error-nothing-here.png)
 
 **Cause.** The manifest asks Entra for `api://<TAB_BASE_HOST>/<id>`, but the Entra Application ID URI uses a different host, and/or nothing is deployed at `TAB_BASE_HOST`. "Nothing is here yet" is what a legacy `*.pages.dev` project with no **Production** deployment shows. On a Worker host the equivalent is a Cloudflare 404 or 1042 until the first `deploy-tab.sh`.
 
-**Fix.** Make `TAB_BASE_HOST` / `TAB_BASE_URL` match the registered host (`az ad app show --id <OBO_CLIENT_ID> --query identifierUris`), or add the new host to the registration with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris api://<TAB_BASE_HOST>/<OBO_CLIENT_ID>` (list every URI you want to keep: the flag replaces the set). Then run `set-edge-secrets.sh` and `deploy-tab.sh`, `set-bot-endpoint.sh`, update `ALLOWED_ORIGINS` and roll the service, then `zip.sh` and re-upload the app. Moving off `*.pages.dev` follows the same order; see [§ 6](teams-install.md#6-pages-to-worker-cutover).
+**Fix.** Make `TAB_BASE_HOST` / `TAB_BASE_URL` match the registered host (`az ad app show --id <OBO_CLIENT_ID> --query identifierUris`), or add the new host to the registration with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris api://<TAB_BASE_HOST>/<OBO_CLIENT_ID>` (list every URI you want to keep: the flag replaces the set). Then run `set-edge-secrets.sh` and `deploy-tab.sh`, `set-bot-endpoint.sh`, update `ALLOWED_ORIGINS` and roll the service, then `zip.sh` and re-upload the app. Moving off `*.pages.dev` follows the same order; see [Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover).
 
 ### T2. Personal tab "Couldn't sign you in"
 
@@ -263,7 +265,7 @@ The tab is reachable, but something fails once a user signs in or chats. A fresh
 
 **Cause.** The edge origin is not the Entra-authorized host.
 
-**Fix.** Reuse the existing Worker (`EDGE_WORKER_NAME`) and `TAB_BASE_HOST`. Do not point the tab at a new custom domain or `*.workers.dev` host until that host is on the Entra app ([§ 6](teams-install.md#6-pages-to-worker-cutover) step 1). Keep `TAB_BASE_URL` and the manifest on that same origin.
+**Fix.** Reuse the existing Worker (`EDGE_WORKER_NAME`) and `TAB_BASE_HOST`. Do not point the tab at a new custom domain or `*.workers.dev` host until that host is on the Entra app ([Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover) step 1). Keep `TAB_BASE_URL` and the manifest on that same origin.
 
 ### T3. Token exchange fails with AADSTS65005
 
@@ -310,7 +312,7 @@ Pointing `CORTEX_TEAMS_OAUTH` at the bot's app id does not cause 65005; it fails
 
 **Symptom.** The tab shows "Programmatic access token is invalid." The edge's `/api/*` fails at the ingress and nothing reaches the container.
 
-![Teams tab: Programmatic access token is invalid](../images/error-pat.png)
+![Teams tab: Programmatic access token is invalid](images/error-pat.png)
 
 **Cause.** `SPCS_PAT` was minted in a different Snowflake account from the one hosting the SPCS ingress (easy when several `snow` connections exist). Ingress rejects it before the app runs. A whitespace-wrapped PAT is a different failure; see the `FAULT` result in [T6](#t6-api-fails-at-the-edge-or-the-ingress).
 
@@ -343,7 +345,7 @@ SHOW USER PROGRAMMATIC ACCESS TOKENS FOR USER "<pat-user>";   -- use the ACTIVE 
 
 ### T6. `/api/*` fails at the edge or the ingress
 
-**Symptom.** The edge probe in [teams-install.md § 4](teams-install.md#4-verify) returns something other than `401 {"error":"Unauthorized"}`, or the tab's own `/api/*` requests fail in the browser network panel. The probe stops at the edge, so it can return only the **probe** rows. The **tab** rows come from requests that carry an edge session and reach the ingress; a direct PAT request also reaches the ingress, from any host the PAT user's network policy allows. Match the result:
+**Symptom.** The edge probe in [teams-install.md § 7](teams-install.md#7-verify) returns something other than `401 {"error":"Unauthorized"}`, or the tab's own `/api/*` requests fail in the browser network panel. The probe stops at the edge, so it can return only the **probe** rows. The **tab** rows come from requests that carry an edge session and reach the ingress; a direct PAT request also reaches the ingress, from any host the PAT user's network policy allows. Match the result:
 
 | Result                                                                                              | Seen on    | Cause                                                                                                                                                                        | Fix                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -369,7 +371,7 @@ A single `net::ERR_CONNECTION_RESET` on `/api/agent/run` was seen once and clear
 
 **Symptom.** The Teams tab shows "Incoming request with IP/Token is not allowed to access Snowflake". `/api/*` is 401 with `Incoming request with IP/Token <public-ip> is not allowed`, and the IP is a Cloudflare edge range (`104.16/13`, `172.64/13`, `162.158/15`, …), not the SPCS NAT and not `10.x`.
 
-![Teams tab: Incoming request with IP/Token is not allowed to access Snowflake](../images/error-network-policy.png)
+![Teams tab: Incoming request with IP/Token is not allowed to access Snowflake](images/error-network-policy.png)
 
 **Cause.** The edge Worker reaches the ingress with `SPCS_PAT`, so Snowflake checks the **PAT user's** network policy against a Cloudflare edge IP. The account policy has no Cloudflare ranges. The managed account policy is not the lever: do not edit `ACCOUNT_VPN_POLICY_SE` and do not add Cloudflare ranges to the account policy.
 
@@ -398,7 +400,7 @@ This policy is for `public` and `hybrid`. In `privatelink` the edge reaches the 
 
 **Symptom.** The tab banner reads "Your Snowflake account's network policy is blocking this connection". The upstream error is `390422` on `/api/agent/run` or `/api/threads`.
 
-![Teams tab: Your Snowflake account's network policy is blocking this connection](../images/error-account-network-policy.png)
+![Teams tab: Your Snowflake account's network policy is blocking this connection](images/error-account-network-policy.png)
 
 **Cause.** The chat reaches the service, but the service's call to Cortex comes from the compute pool's public NAT range, which the account policy does not allow. The range differs by region, so do not copy one from another account. This is the SPCS → Cortex hop, not the Cloudflare → ingress hop ([T7](#t7-cloudflare-ip-is-not-allowed-to-access-snowflake)).
 
@@ -426,7 +428,7 @@ In `hybrid` and `privatelink` the internal route is intentional (`SNOWFLAKE_HOST
 
 **Symptom.** The tab banner reads "You do not have access to that resource". `POST /api/threads` returns 401 `agent_forbidden` (upstream `390303` or `null`).
 
-![Teams tab: You do not have access to that resource](../images/error-you-do-not-have-access.png)
+![Teams tab: You do not have access to that resource](images/error-you-do-not-have-access.png)
 
 **Cause.** The tab shows `agent_forbidden` for **any** upstream 401/403 (only Snowflake `390422` becomes a network-policy error), so the banner alone does not tell you why. Read the container log first ([Reading the SPCS container log](#reading-the-spcs-container-log)). `CORTEX_TEAMS_OAUTH` could not map the token to a user, for one of two independent reasons:
 
@@ -455,7 +457,7 @@ Reload the tab (no sideload required). If chat then works but a tool is "unavail
 
 **Symptom.** The agent streams a reply, then says a tool (for the test agent, "Superstore Analyst") is not available. There is no error banner, so an HTTP-status check passes.
 
-![Teams tab: the agent reports the Superstore Analyst tool is not available](../images/error-rbac.png)
+![Teams tab: the agent reports the Superstore Analyst tool is not available](images/error-rbac.png)
 
 **Cause.** Sign-in and the agent now work, but the user's **default role** lacks a grant the agent's tools need (semantic view and its tables, search service, functions, warehouse, `SNOWFLAKE.CORTEX_USER`), or the user has no default warehouse. Cortex silently drops tools the caller cannot use, so the agent answers that the tool is unavailable instead of failing.
 

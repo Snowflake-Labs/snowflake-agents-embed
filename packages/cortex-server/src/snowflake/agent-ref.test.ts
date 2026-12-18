@@ -1,7 +1,7 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect, vi } from 'vitest'
-import { parseAgentRef, buildAgentRunUrl, isAllowedAgent, resolveAuthorizedAgent } from './agent-ref.js'
+import { parseAgentRef, buildAgentRunUrl, isAllowedAgent, resolveAuthorizedAgent, agentPolicyFor } from './agent-ref.js'
 
 describe('parseAgentRef', () => {
   it('parses a valid db.schema.name FQN', () => {
@@ -107,5 +107,33 @@ describe('resolveAuthorizedAgent', () => {
     const result = resolveAuthorizedAgent('nope', 'static', list)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe(400)
+  })
+})
+
+describe('agentPolicyFor', () => {
+  const a = { fqn: 'DB.SCH.A', displayName: 'A' }
+  const b = { fqn: 'DB.SCH.B', displayName: 'B' }
+
+  it('returns the deployment policy when the credential carries no list', () => {
+    const config = { agentDiscovery: 'dynamic' as const, agentAllowList: [a] }
+    expect(agentPolicyFor(config, {})).toBe(config)
+  })
+
+  it("forces static mode with the credential's list in dynamic mode", () => {
+    const policy = agentPolicyFor({ agentDiscovery: 'dynamic', agentAllowList: [a] }, { agentAllowList: [b] })
+    expect(policy).toEqual({ agentDiscovery: 'static', agentAllowList: [b] })
+  })
+
+  it('narrows to the admin list in static mode, case-insensitively', () => {
+    const policy = agentPolicyFor(
+      { agentDiscovery: 'static', agentAllowList: [a] },
+      { agentAllowList: [{ fqn: 'db.sch.a', displayName: 'a' }, b] },
+    )
+    expect(policy.agentAllowList).toEqual([{ fqn: 'db.sch.a', displayName: 'a' }])
+  })
+
+  it('denies everything for an empty credential list', () => {
+    const policy = agentPolicyFor({ agentDiscovery: 'dynamic', agentAllowList: [] }, { agentAllowList: [] })
+    expect(resolveAuthorizedAgent('DB.SCH.A', policy.agentDiscovery, policy.agentAllowList).ok).toBe(false)
   })
 })

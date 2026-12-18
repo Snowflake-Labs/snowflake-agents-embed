@@ -12,6 +12,7 @@ import { useChatStore } from '../../store/chatStore.js'
 import { useBreakpoint } from '../../hooks/useBreakpoint.js'
 import { useOpenThread } from '../../hooks/useOpenThread.js'
 import { fetchAgents } from '../../api/agents.js'
+import { hostStorage } from '../../host/storage.js'
 import { getHostAdapter } from '../../host/hostAdapter.js'
 import { getDefaultAgentFqn, loadFeatureFlags } from '../../lib/featureFlags.js'
 import { ThemeProvider } from '../../lib/themeContext.js'
@@ -45,6 +46,10 @@ export function AppShell({ adapter, initialAgentFqn, openThreadId }: Props) {
     onRetry,
   } = adapter.useAuth()
   const theme = adapter.useTheme()
+  // Host-neutral theme hook for the shared CSS (tokens.css keys dark/contrast off this attribute).
+  useEffect(() => {
+    document.documentElement.setAttribute('data-agents-theme', theme)
+  }, [theme])
   // Scoped subscriptions rather than `useChatStore()`. AppShell renders the whole shell - rail,
   // sidebar, right panel - and an unscoped subscription re-rendered all of it on every streamed
   // text delta, because those deltas land in `openThreads`. Nothing here needs a turn's text;
@@ -82,7 +87,7 @@ export function AppShell({ adapter, initialAgentFqn, openThreadId }: Props) {
   // localStorage, not the store's sessionStorage: a rail preference should outlive the tab.
   // Guarded - a restricted iframe can throw on access.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1' } catch { return false }
+    try { return hostStorage('local').getItem(SIDEBAR_COLLAPSED_KEY) === '1' } catch { return false }
   })
   const [rightPanelOpen, setRightPanelOpen] = useState(false)
   const [agentsError, setAgentsError] = useState<string | null>(null)
@@ -125,8 +130,25 @@ export function AppShell({ adapter, initialAgentFqn, openThreadId }: Props) {
         // agent first.
         const persisted = useChatStore.getState().activeAgentFqn
         const persistedOk = Boolean(persisted && agents.some((a) => a.fqn === persisted))
-        const fqn = initialAgentFqn ?? (persistedOk ? persisted : undefined) ?? orgDefault ?? agents[0]?.fqn ?? ''
-        setActiveAgent(fqn)
+        // A host or config default the backend does not list (an author pin outside the allow
+        // list) would leave the thread on an agent the picker and skills menu cannot resolve.
+        const listed = (f: string | undefined) => (f && agents.some((a) => a.fqn === f) ? f : undefined)
+        const listedDefault = listed(defaultAgentFqn) ?? listed(getDefaultAgentFqn())
+        const fqn = initialAgentFqn ?? (persistedOk ? persisted : undefined) ?? listedDefault ?? agents[0]?.fqn ?? ''
+        // A user who already sent a message while agents were loading keeps that conversation;
+        // setActiveAgent would swap in a blank thread and drop the turn.
+        const cur = useChatStore.getState()
+        const inFlight = cur.activeThreadTempId ? cur.openThreads[cur.activeThreadTempId] : null
+        if (!inFlight || inFlight.turns.length === 0) setActiveAgent(fqn)
+        else {
+          // Still record an agent, or every later chat, the picker and the skills menu stay on ''.
+          // A turn sent with no agentFqn ran on the server's default, so the thread adopts that.
+          const ran = inFlight.agentFqn || listed(getDefaultAgentFqn()) || fqn
+          useChatStore.setState((s) => ({
+            activeAgentFqn: ran,
+            openThreads: { ...s.openThreads, [inFlight.tempId]: { ...s.openThreads[inFlight.tempId], agentFqn: ran } },
+          }))
+        }
         if (!useChatStore.getState().activeThreadTempId) {
           newThread(fqn)
         }
@@ -172,7 +194,7 @@ export function AppShell({ adapter, initialAgentFqn, openThreadId }: Props) {
   const handleToggleCollapsed = useCallback(() => {
     setSidebarCollapsed((prev) => {
       const next = !prev
-      try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0') } catch { /* restricted iframe */ }
+      try { hostStorage('local').setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0') } catch { /* restricted iframe */ }
       return next
     })
   }, [])
@@ -214,7 +236,7 @@ export function AppShell({ adapter, initialAgentFqn, openThreadId }: Props) {
 
   return (
     <ThemeProvider theme={theme}>
-    <div className="app-shell" data-bp={bp} ref={shellRef as React.RefObject<HTMLDivElement>}>
+    <div className="app-shell" data-bp={bp} ref={shellRef}>
       {agentsError && (
         <div className="fetch-error-banner fetch-error-banner--overlay">
           <span>{agentsError}</span>

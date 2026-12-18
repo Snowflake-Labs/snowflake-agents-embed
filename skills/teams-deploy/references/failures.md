@@ -96,7 +96,7 @@ grep -n '"resource"' packages/teams-manifest/manifest.json
 cd packages/teams-edge && npx wrangler deployments list --name <worker>   # need an active version
 ```
 
-**Fix.** Align `TAB_BASE_HOST` / `TAB_BASE_URL` with the registered URI host (or add the host with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris …`, listing every URI to keep: the flag replaces the set; needs user approval), then `set-edge-secrets.sh`, `deploy-tab.sh`, `set-bot-endpoint.sh`, update SPCS `ALLOWED_ORIGINS` and roll, `zip.sh`, re-upload in Teams. Moving off `*.pages.dev` follows the same order ([teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover)). See [teams/teams-troubleshooting.md T1](../../../docs/teams/teams-troubleshooting.md#t1-aadsts500011-and-nothing-is-here-yet).
+**Fix.** Align `TAB_BASE_HOST` / `TAB_BASE_URL` with the registered URI host (or add the host with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris …`, listing every URI to keep: the flag replaces the set; needs user approval), then `set-edge-secrets.sh`, `deploy-tab.sh`, `set-bot-endpoint.sh`, update SPCS `ALLOWED_ORIGINS` and roll, `zip.sh`, re-upload in Teams. Moving off `*.pages.dev` follows the same order ([teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover)). See [teams/teams-troubleshooting.md T1](../../../docs/teams/teams-troubleshooting.md#t1-aadsts500011-and-nothing-is-here-yet).
 
 ---
 
@@ -388,7 +388,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH
 
 **Cause.** The edge origin is not the Entra-authorized host. A new custom domain or `*.workers.dev` host fails until it is on the Entra / Teams SSO app.
 
-**Fix.** Reuse the existing `EDGE_WORKER_NAME` / `TAB_BASE_HOST`. Point wizard tab 9 (9a CDN Domain), `TAB_BASE_URL`, and the manifest at that same origin. Moving from a Pages host is the cutover in [teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover).
+**Fix.** Reuse the existing `EDGE_WORKER_NAME` / `TAB_BASE_HOST`. Point wizard tab 9 (9a CDN Domain), `TAB_BASE_URL`, and the manifest at that same origin. Moving from a Pages host is the cutover in [teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover).
 
 ---
 
@@ -400,7 +400,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH
 
 ## Legacy: `wrangler pages deploy` `Project not found` (`8000007`)
 
-Only from an old Pages-era script or runbook. `deploy-tab.sh` now runs `wrangler deploy`, and the first deploy creates the Worker, so there is no project to create. If you see this, you are running a stale command: use `deploy-tab.sh` and, for an existing `*.pages.dev` install, follow the cutover in [teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover). Do not create a new Pages project.
+Only from an old Pages-era script or runbook. `deploy-tab.sh` now runs `wrangler deploy`, and the first deploy creates the Worker, so there is no project to create. If you see this, you are running a stale command: use `deploy-tab.sh` and, for an existing `*.pages.dev` install, follow the cutover in [teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover). Do not create a new Pages project.
 
 ---
 

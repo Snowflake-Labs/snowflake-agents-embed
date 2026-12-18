@@ -1,0 +1,92 @@
+# Bare CREATE SERVICE spec for sigma-server — a first-deploy scaffold, not yet the
+# proper Native App packaging (apps/teams's setup.sql / manifest.yml equivalent lands
+# in the plan's step 6). Just enough to get a real SPCS endpoint for Cloud verification.
+spec:
+  containers:
+    - name: agents-sigma-app
+      image: /agents_sigma_app_db/public/image_repo/agents-sigma-app:latest
+      env:
+        # Step 5: switched from pat to snowflake-oauth — see the plan's Design section
+        # and apps/sigma/scripts/bootstrap-dev-spcs.sql's "Step 5" block for the
+        # CREATE SECURITY INTEGRATION AGENTS_SIGMA_OAUTH this depends on.
+        # SNOWFLAKE_PAT/SIGMA_SHARED_SECRET stay mounted below (not removed) so a
+        # revert to pat mode doesn't need a fresh secret round-trip, but they are inert
+        # unless SIGMA_AUTH_MODE is switched back — resolveAuth's snowflake-oauth
+        # branch never reads them without SIGMA_ALLOW_PAT_FALLBACK=1 (unset here).
+        SIGMA_AUTH_MODE: snowflake-oauth
+        SNOWFLAKE_ACCOUNT: <your-account>
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+        SIGMA_ALLOW_WRITEBACK: "true"
+        SIGMA_WRITEBACK_KINDS: setControl,clearControl
+        # SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('AGENTS_SIGMA_OAUTH')'s OAUTH_CLIENT_ID —
+        # not secret (used openly in the /oauth/authorize URL and JWT iss/sub claims),
+        # but pinned here rather than re-queried at container start since sigma-server
+        # has no other reason to hold a Snowflake session at boot.
+        #
+        # IMPORTANT: DESCRIBE INTEGRATION's OAUTH_CLIENT_ID column truncates in `snow
+        # sql`'s ASCII table renderer (fixed column width) — it silently clipped this
+        # to "yCVM0u7W9PWsvqzVXqn" (19 chars) the first time, which is NOT the real
+        # value and caused a live "OAuth client integration ... not found" failure at
+        # /oauth/authorize. Always read this via SYSTEM$SHOW_OAUTH_CLIENT_SECRETS with
+        # --format json (or open the raw cell), never the plain table render.
+        OAUTH_CLIENT_ID: "REPLACE_WITH_OAUTH_CLIENT_ID"
+        # Must exactly match the integration's OAUTH_REDIRECT_URI (bootstrap-dev-spcs.sql) —
+        # Snowflake's /oauth/token-request rejects a mismatch.
+        OAUTH_REDIRECT_URI: https://REPLACE_WITH_EDGE_HOST/oauth/callback
+        # Optional fixed session role (session:role:<ROLE>); empty = session:role-any (user's default role).
+        OAUTH_ROLE: ""
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SIGMA_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: SIGMA_SHARED_SECRET
+        # Without AGENT_ALLOW_LIST, agentDiscovery stays 'dynamic' (DEFAULT_AGENT_FQN
+        # alone does not flip it to 'static' — see parseCortexRuntimeConfig) and
+        # /api/agents does a live SHOW AGENTS filtered only by role visibility.
+        # Teams and Salesforce both set this same pair from their own CONFIG secret.
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+        # RFC 7523 client_assertion signing key for the CUSTOM OAuth security
+        # integration — see apps/sigma/scripts/bootstrap-dev-spcs.sql's Step 5 block.
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_CLIENT_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_PRIVATE_KEY
+        # Optional alternative: the integration's client secret (takes precedence over the key).
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_CLIENT_SECRET
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_SECRET
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

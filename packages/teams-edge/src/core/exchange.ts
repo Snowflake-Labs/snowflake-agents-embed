@@ -12,7 +12,7 @@
 // packages/server/src/auth/obo.ts. Secrets live only here, never in the browser bundle.
 // Set them with apps/teams/scripts/set-edge-secrets.sh.
 
-import { BodyTooLargeError, MAX_TOKEN_BODY_BYTES, readJsonCapped } from './body-limit'
+import { BodyTooLargeError, MAX_TOKEN_BODY_BYTES, readJsonCapped } from '@snowflake-agents-embed/edge-core/body-limit'
 import { createRemoteJWKSet } from 'jose'
 import {
   entraJwksUrl,
@@ -22,7 +22,7 @@ import {
 import { createSlidingWindow } from '@snowflake-agents-embed/cortex-server/http/sliding-window'
 import { edgeSessionTtlS, signEdgeSession } from './edge-session'
 import { exchangeOnBehalfOf } from './obo'
-import { defaultRuntime, type EdgeRuntime } from './runtime'
+import { defaultRuntime, type EdgeRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 export interface ExchangeEnv {
   AZURE_TENANT_ID: string

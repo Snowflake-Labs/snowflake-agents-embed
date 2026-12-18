@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import * as microsoftTeams from '@microsoft/teams-js'
 import { useTeamsAuth, classifyAuthError, refreshDelayMs } from './useTeamsAuth'
-import { TEST_USER_UPN } from '../test/identities'
+import { TEST_USER_UPN } from '@snowflake-agents-embed/chat-core/test/identities'
 import { tabHostAdapter } from '../host/hostAdapter'
 
 vi.mock('@microsoft/teams-js', () => ({

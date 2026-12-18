@@ -18,6 +18,7 @@
   "name": "agents-embed-teams",
   "main": "src/workers/index.ts",
   "compatibility_date": "2025-07-01",
+  "preview_urls": false,
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "../tab/dist",
@@ -37,6 +38,7 @@
     "privatelink": {
       // Same Worker as the default env, so secrets, KV and the custom domain carry over.
       "name": "agents-embed-teams",
+      "preview_urls": false,
       "assets": {
         "directory": "../tab/dist",
         "binding": "ASSETS",

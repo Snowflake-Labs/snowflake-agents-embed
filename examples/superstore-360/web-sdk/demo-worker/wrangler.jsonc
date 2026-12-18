@@ -1,0 +1,15 @@
+{
+  "name": "agents-embed-web-sdk-demo",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "vars": {
+    "EDGE_URL": "REPLACE_WITH_EDGE_URL",
+    "DEMO_SUBJECT": "AGENTS_WEBSDK_DEMO_USER",
+    "DEMO_ROLE": "AGENTS_WEBSDK_USER",
+    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM.cloudflareaccess.com",
+    "ACCESS_AUD": "REPLACE_WITH_ACCESS_AUD_TAG"
+  }
+}

@@ -40,10 +40,6 @@ const MAX_EMPTY_RESTARTS = 8
 // via `supported`, rather than left in with a broken button.
 const MIC_BLOCKED_GENERIC = 'Microphone access is blocked — allow it in your browser or site settings to dictate.'
 
-// Both are third-party, cross-origin iframes, which is the specific thing Chrome blocks
-// the network-backed Web Speech API inside (see the module docblock below).
-const BLOCKED_PLATFORMS = new Set(['teams', 'tableau'])
-
 // Fire-and-forget, same rationale as useAgentStream's telemetry call - never awaited, never
 // throws, and a host without `telemetry` just gets no signal instead of a crash.
 function reportDictationError(code: string): void {
@@ -65,7 +61,7 @@ export interface VoiceDictationResult {
 
 /**
  * Web Speech API dictation, disabled on iframe hosts. `useVoiceDictation` is shared code, but
- * `supported` is forced `false` on Teams (`HostAdapter.platform === 'teams'`) regardless of
+ * `supported` is forced `false` when the host sets `HostAdapter.dictationBlocked` (Teams, Tableau) regardless of
  * browser API presence: verified by direct testing (getUserMedia + Teams' own "App permissions"
  * grant both succeeding, but `SpeechRecognition` still failing `not-allowed`, versus the exact
  * same page working standalone with zero iframes) that Chrome blocks the network-backed Web
@@ -112,7 +108,7 @@ export function useVoiceDictation(
     ? ((window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor })
         .SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: SpeechRecognitionCtor }).webkitSpeechRecognition)
     : undefined
-  const supported = !!Ctor && !BLOCKED_PLATFORMS.has(getHostAdapter().platform ?? '')
+  const supported = !!Ctor && !getHostAdapter().dictationBlocked
 
   const clearRestartTimer = useCallback(() => {
     if (restartTimerRef.current !== null) {

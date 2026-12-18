@@ -74,6 +74,21 @@ describe('edge session', () => {
   })
 })
 
+describe('edge session wire format', () => {
+  // Sealed by the pre-refactor Teams code (expires in 2121). If this stops opening, every live
+  // Teams session would be rejected after a deploy.
+  const PINNED =
+    'eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..OFduFyDiuqgldoxh.F-RdeZ1hWA1KktZ3RfX9Qjx7NGki82MYqcNUlLLkH1vloDWdTAh5NEGn-Z_Iy9OBBvTV1eWjQH5pgQ-RUiEzDWOhiRMTXV0_zNWkVWLa2MT8d1CiuSTgYLgMEQzNkE1M4SGpKFswnBdHftTU42lgUDIWo9EFf2uCKZZ_H7nuTiSu.z4csdDxQgiBz9cNacojMGQ'
+
+  it('opens a session sealed before the move to the shared codec', async () => {
+    expect(await openEdgeSession(PINNED, 'pinning-secret-pinning-secret-0000')).toEqual({
+      tid: 'tenant-pin',
+      oid: 'object-pin',
+      snowflakeToken: 'sf-pinned-token',
+    })
+  })
+})
+
 describe('edge session key handling', () => {
   it('refuses a secret shorter than 32 bytes', async () => {
     await expect(signEdgeSession(CLAIMS, 'short')).rejects.toThrow(/32 bytes/)

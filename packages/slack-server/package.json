@@ -1,0 +1,32 @@
+{
+  "name": "@snowflake-agents-embed/slack-server",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Snowflake Inc.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.9",
+    "@resvg/resvg-js": "^2.6.2",
+    "@snowflake-agents-embed/chat-core": "*",
+    "@snowflake-agents-embed/cortex-server": "*",
+    "hono": "^4.6",
+    "jose": "^5.9",
+    "tsx": "^4.19",
+    "vega": "^6.4.0",
+    "vega-interpreter": "^2.3.2",
+    "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26",
+    "@vitest/coverage-v8": "^5.0",
+    "typescript": "^5.5"
+  }
+}

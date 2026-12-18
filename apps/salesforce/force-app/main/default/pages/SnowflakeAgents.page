@@ -1,0 +1,19 @@
+<apex:page showHeader="false" sidebar="false" standardStylesheets="false" applyHtmlTag="false" applyBodyTag="false" docType="html-5.0" cache="false">
+<!--
+  Hosts the Vite SPA on the Visualforce origin, outside Lightning Web Security's DOM proxying.
+  The LWC loads this page in an iframe with ?lex=<Lightning origin>&edge=<edge origin>; the SPA
+  reads both from its own URL. No literal DOCTYPE: Visualforce parses XML, docType above emits it.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Snowflake Agents for Salesforce</title>
+    <link rel="stylesheet" href="{!URLFOR($Resource.snowflake_agents_ui, 'agents.css')}"/>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="{!URLFOR($Resource.snowflake_agents_ui, 'agents.js')}"></script>
+</body>
+</html>
+</apex:page>

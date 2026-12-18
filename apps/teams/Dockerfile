@@ -1,10 +1,8 @@
 FROM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS builder
 WORKDIR /app
 
-# Copy every workspace manifest before the sources so `npm ci` is cached
-# independently of code changes. Every tracked workspace is listed because
-# the root lockfile covers them; omitting any makes `npm ci` fail the lock
-# integrity check. chat-core and cortex-server are also required so npm
+# Copy the manifests of the workspaces this image builds before the sources so `npm ci` is
+# cached independently of code changes. chat-core and cortex-server are required so npm
 # workspaces creates the node_modules/@snowflake-agents-embed/* symlinks.
 COPY package.json package-lock.json ./
 COPY packages/server/package.json packages/server/
@@ -21,15 +19,14 @@ ENV NODE_ENV=production
 
 # Reinstall from the same lockfile with devDependencies omitted rather than
 # copying the builder's node_modules: that tree carries
-# playwright, vitest, typescript, and tab's browser deps (vega, react),
+# playwright, vitest, typescript and tab's own deps (teams-js),
 # none of which the server needs at runtime. tsx is a runtime dependency
 # here (not just a dev convenience) precisely because of the next comment.
 COPY package.json package-lock.json ./
 COPY packages/server/package.json packages/server/
-COPY packages/tab/package.json packages/tab/
 COPY packages/chat-core/package.json packages/chat-core/
 COPY packages/cortex-server/package.json packages/cortex-server/
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev -w packages/server --include-workspace-root=false
 
 COPY --from=builder --chown=node:node /app/packages/server/dist ./packages/server/dist
 COPY --from=builder --chown=node:node /app/packages/tab/dist ./packages/tab/dist

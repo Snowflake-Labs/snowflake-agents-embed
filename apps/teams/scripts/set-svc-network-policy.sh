@@ -17,8 +17,7 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
-die() { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 ENV_FILE="${REPO_ROOT}/apps/teams/.env"
@@ -37,8 +36,8 @@ done
 
 if [[ -z "$USER_NAME" ]]; then
   [[ -f "$ENV_FILE" ]] || die "no apps/teams/.env found (or pass --user)"
-  # shellcheck source=lib/env.sh
-  source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
+  # shellcheck source=../../../scripts/lib/env.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
   USER_NAME="$(envval SNOWFLAKE_USER)"
 fi
 [[ -n "$USER_NAME" ]] || die "SNOWFLAKE_USER is not set in apps/teams/.env (or pass --user)"

@@ -524,18 +524,6 @@
   z-index: 10;
 }
 
-/* ── Tab config ────────────────────────────────────────────────────────── */
-.tab-config {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
-}
-
 /* ── Drawer overlay ────────────────────────────────────────────────────── */
 .drawer-backdrop {
   position: absolute;
@@ -545,8 +533,7 @@
 }
 /* A black scrim over the contrast theme's #000 page has almost no separation from the
    chat behind it. */
-html[data-agents-theme="contrast"] .drawer-backdrop,
-html[data-teams-theme="contrast"] .drawer-backdrop {
+html[data-agents-theme="contrast"] .drawer-backdrop {
   background: rgba(255, 255, 255, 0.15);
 }
 .drawer {

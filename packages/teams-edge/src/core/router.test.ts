@@ -3,7 +3,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { canonicalizePath, isApiPath, isDeniedTokenApiPath, route, type EdgeEnv } from './router'
-import type { EdgeRuntime } from './runtime'
+import type { EdgeRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 const rt: EdgeRuntime = { upstreamFetch: vi.fn(), clientIp: () => null, requireBotVerify: false }
 

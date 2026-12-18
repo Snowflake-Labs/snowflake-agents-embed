@@ -36,7 +36,7 @@ interface Props {
    * threads uncreated and sample questions unfetched.
    */
   connected: boolean
-  ShareButton: ComponentType<ShareButtonSlotProps>
+  ShareButton?: ComponentType<ShareButtonSlotProps>
   /** Host-specific: tells the agent what record/context the user is looking at (ui only). */
   buildContextPreamble?: () => string | undefined
   /** The signed-in user's display name, if the host has one (tab only for now). */
@@ -204,9 +204,7 @@ export function ChatContainer({ snowflakeToken, connected, ShareButton, buildCon
   const handleFeedback = useCallback((positive: boolean, categories?: string[], comment?: string) => {
     const st = useChatStore.getState()
     const current = st.activeThreadTempId ? st.openThreads[st.activeThreadTempId] : null
-    const agentFqn = current?.agentFqn
-    if (!agentFqn) return
-    void submitFeedback(snowflakeToken, { agentFqn, positive, categories, feedbackMessage: comment, threadId: current?.threadId })
+    void submitFeedback(snowflakeToken, { agentFqn: current?.agentFqn, positive, categories, feedbackMessage: comment, threadId: current?.threadId })
   }, [snowflakeToken])
 
   const handleCitationsClick = useCallback((citations: Citation[]) => {

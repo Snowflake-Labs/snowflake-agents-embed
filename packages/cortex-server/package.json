@@ -10,7 +10,8 @@
     "./http/*": "./src/http/*.ts",
     "./host/*": "./src/host/*.ts",
     "./config/*": "./src/config/*.ts",
-    "./auth/*": "./src/auth/*.ts"
+    "./auth/*": "./src/auth/*.ts",
+    "./crypto/*": "./src/crypto/*.ts"
   },
   "scripts": {
     "typecheck": "tsc",

@@ -17,16 +17,14 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 [[ -f "$ENV_FILE" ]] || die "no apps/teams/.env found"
-# shellcheck source=lib/env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
+# shellcheck source=../../../scripts/lib/env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/names.sh"
 
 APPLY=0; RG_ARG=""; BOT_ARG=""; LOCATION="uksouth"
 while [[ $# -gt 0 ]]; do
@@ -51,7 +49,7 @@ TAB_BASE_HOST="${TAB_BASE_HOST#https://}"; TAB_BASE_HOST="${TAB_BASE_HOST#http:/
 ENDPOINT="https://${TAB_BASE_HOST}/api/bot/messages"
 
 RESOURCE_GROUP="${RG_ARG:-$(envval RESOURCE_GROUP)}"; RESOURCE_GROUP="${RESOURCE_GROUP:-agents-teams-rg}"
-BOT_NAME="${BOT_ARG:-$(envval BOT_NAME)}"; BOT_NAME="${BOT_NAME:-agents-teams-bot-${BOT_APP_ID:0:8}}"
+BOT_NAME="${BOT_ARG:-$(envval BOT_NAME)}"; BOT_NAME="${BOT_NAME:-$(bot_name "$BOT_APP_ID")}"
 SUBSCRIPTION="$(envval AZURE_SUBSCRIPTION_ID)"
 [[ "$RESOURCE_GROUP" =~ ^[A-Za-z0-9._()-]{1,90}$ ]] || die "resource group \"${RESOURCE_GROUP}\" has unexpected characters"
 [[ "$BOT_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,41}$ ]] || die "bot name \"${BOT_NAME}\" is not valid (2-42 chars: letters, digits, . _ -)"

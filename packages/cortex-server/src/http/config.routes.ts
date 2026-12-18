@@ -16,6 +16,7 @@ export function registerConfigRoutes(app: Hono, deps: CortexRouteDeps) {
     return c.json({
       ...deps.config.featureFlags,
       defaultAgentFqn: deps.config.defaultAgentFqn ?? '',
+      ...(deps.config.hostPublicConfig ?? {}),
     })
   })
 }

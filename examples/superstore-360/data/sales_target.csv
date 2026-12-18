@@ -1,0 +1,433 @@
+Category,Order Date,Segment,Sales Target
+Furniture,2020-01-01,Consumer,2816
+Furniture,2020-01-01,Corporate,0
+Furniture,2020-01-01,Home Office,0
+Office Supplies,2020-01-01,Consumer,347
+Office Supplies,2020-01-01,Corporate,0
+Office Supplies,2020-01-01,Home Office,0
+Technology,2020-01-01,Consumer,1587
+Technology,2020-01-01,Corporate,0
+Technology,2020-01-01,Home Office,0
+Furniture,2020-02-01,Consumer,755
+Furniture,2020-02-01,Corporate,0
+Furniture,2020-02-01,Home Office,0
+Office Supplies,2020-02-01,Consumer,1206
+Office Supplies,2020-02-01,Corporate,96
+Office Supplies,2020-02-01,Home Office,13
+Technology,2020-02-01,Consumer,1188
+Technology,2020-02-01,Corporate,1234
+Technology,2020-02-01,Home Office,1337
+Furniture,2020-03-01,Consumer,486
+Furniture,2020-03-01,Corporate,1473
+Furniture,2020-03-01,Home Office,296
+Office Supplies,2020-03-01,Consumer,770
+Office Supplies,2020-03-01,Corporate,368
+Office Supplies,2020-03-01,Home Office,239
+Technology,2020-03-01,Consumer,11664
+Technology,2020-03-01,Corporate,488
+Technology,2020-03-01,Home Office,3653
+Furniture,2020-04-01,Consumer,2143
+Furniture,2020-04-01,Corporate,1559
+Furniture,2020-04-01,Home Office,0
+Office Supplies,2020-04-01,Consumer,542
+Office Supplies,2020-04-01,Corporate,375
+Office Supplies,2020-04-01,Home Office,552
+Technology,2020-04-01,Consumer,148
+Technology,2020-04-01,Corporate,209
+Technology,2020-04-01,Home Office,5503
+Furniture,2020-05-01,Consumer,2982
+Furniture,2020-05-01,Corporate,779
+Furniture,2020-05-01,Home Office,0
+Office Supplies,2020-05-01,Consumer,1972
+Office Supplies,2020-05-01,Corporate,72
+Office Supplies,2020-05-01,Home Office,275
+Technology,2020-05-01,Consumer,6517
+Technology,2020-05-01,Corporate,15489
+Technology,2020-05-01,Home Office,6556
+Furniture,2020-06-01,Consumer,482
+Furniture,2020-06-01,Corporate,5900
+Furniture,2020-06-01,Home Office,0
+Office Supplies,2020-06-01,Consumer,1273
+Office Supplies,2020-06-01,Corporate,426
+Office Supplies,2020-06-01,Home Office,555
+Technology,2020-06-01,Consumer,4157
+Technology,2020-06-01,Corporate,9708
+Technology,2020-06-01,Home Office,0
+Furniture,2020-07-01,Consumer,3155
+Furniture,2020-07-01,Corporate,0
+Furniture,2020-07-01,Home Office,66
+Office Supplies,2020-07-01,Consumer,1219
+Office Supplies,2020-07-01,Corporate,995
+Office Supplies,2020-07-01,Home Office,631
+Technology,2020-07-01,Consumer,9968
+Technology,2020-07-01,Corporate,416
+Technology,2020-07-01,Home Office,822
+Furniture,2020-08-01,Consumer,2044
+Furniture,2020-08-01,Corporate,89
+Furniture,2020-08-01,Home Office,0
+Office Supplies,2020-08-01,Consumer,3603
+Office Supplies,2020-08-01,Corporate,4736
+Office Supplies,2020-08-01,Home Office,19
+Technology,2020-08-01,Consumer,6710
+Technology,2020-08-01,Corporate,16159
+Technology,2020-08-01,Home Office,202
+Furniture,2020-09-01,Consumer,8280
+Furniture,2020-09-01,Corporate,6765
+Furniture,2020-09-01,Home Office,2841
+Office Supplies,2020-09-01,Consumer,1079
+Office Supplies,2020-09-01,Corporate,684
+Office Supplies,2020-09-01,Home Office,972
+Technology,2020-09-01,Consumer,18588
+Technology,2020-09-01,Corporate,522
+Technology,2020-09-01,Home Office,7503
+Furniture,2020-10-01,Consumer,8597
+Furniture,2020-10-01,Corporate,2942
+Furniture,2020-10-01,Home Office,247
+Office Supplies,2020-10-01,Consumer,3031
+Office Supplies,2020-10-01,Corporate,2353
+Office Supplies,2020-10-01,Home Office,705
+Technology,2020-10-01,Consumer,18964
+Technology,2020-10-01,Corporate,5901
+Technology,2020-10-01,Home Office,6034
+Furniture,2020-11-01,Consumer,5071
+Furniture,2020-11-01,Corporate,2084
+Furniture,2020-11-01,Home Office,1602
+Office Supplies,2020-11-01,Consumer,1276
+Office Supplies,2020-11-01,Corporate,2177
+Office Supplies,2020-11-01,Home Office,2590
+Technology,2020-11-01,Consumer,6143
+Technology,2020-11-01,Corporate,4798
+Technology,2020-11-01,Home Office,15937
+Furniture,2020-12-01,Consumer,3157
+Furniture,2020-12-01,Corporate,5314
+Furniture,2020-12-01,Home Office,124
+Office Supplies,2020-12-01,Consumer,2636
+Office Supplies,2020-12-01,Corporate,1283
+Office Supplies,2020-12-01,Home Office,958
+Technology,2020-12-01,Consumer,3366
+Technology,2020-12-01,Corporate,15985
+Technology,2020-12-01,Home Office,60
+Furniture,2021-01-01,Consumer,3261
+Furniture,2021-01-01,Corporate,3015
+Furniture,2021-01-01,Home Office,6663
+Office Supplies,2021-01-01,Consumer,6154
+Office Supplies,2021-01-01,Corporate,2603
+Office Supplies,2021-01-01,Home Office,630
+Technology,2021-01-01,Consumer,12919
+Technology,2021-01-01,Corporate,4348
+Technology,2021-01-01,Home Office,1047
+Furniture,2021-02-01,Consumer,11869
+Furniture,2021-02-01,Corporate,1828
+Furniture,2021-02-01,Home Office,186
+Office Supplies,2021-02-01,Consumer,4368
+Office Supplies,2021-02-01,Corporate,3142
+Office Supplies,2021-02-01,Home Office,1462
+Technology,2021-02-01,Consumer,21606
+Technology,2021-02-01,Corporate,3493
+Technology,2021-02-01,Home Office,4970
+Furniture,2021-03-01,Consumer,8844
+Furniture,2021-03-01,Corporate,9324
+Furniture,2021-03-01,Home Office,28
+Office Supplies,2021-03-01,Consumer,3135
+Office Supplies,2021-03-01,Corporate,1768
+Office Supplies,2021-03-01,Home Office,2550
+Technology,2021-03-01,Consumer,8846
+Technology,2021-03-01,Corporate,14181
+Technology,2021-03-01,Home Office,2144
+Furniture,2021-04-01,Consumer,9537
+Furniture,2021-04-01,Corporate,12143
+Furniture,2021-04-01,Home Office,0
+Office Supplies,2021-04-01,Consumer,4265
+Office Supplies,2021-04-01,Corporate,5452
+Office Supplies,2021-04-01,Home Office,43
+Technology,2021-04-01,Consumer,22434
+Technology,2021-04-01,Corporate,17908
+Technology,2021-04-01,Home Office,12029
+Furniture,2021-05-01,Consumer,4915
+Furniture,2021-05-01,Corporate,6102
+Furniture,2021-05-01,Home Office,6544
+Office Supplies,2021-05-01,Consumer,4614
+Office Supplies,2021-05-01,Corporate,3155
+Office Supplies,2021-05-01,Home Office,1333
+Technology,2021-05-01,Consumer,8297
+Technology,2021-05-01,Corporate,27435
+Technology,2021-05-01,Home Office,20453
+Furniture,2021-06-01,Consumer,21333
+Furniture,2021-06-01,Corporate,9278
+Furniture,2021-06-01,Home Office,479
+Office Supplies,2021-06-01,Consumer,6307
+Office Supplies,2021-06-01,Corporate,1510
+Office Supplies,2021-06-01,Home Office,2074
+Technology,2021-06-01,Consumer,23060
+Technology,2021-06-01,Corporate,7736
+Technology,2021-06-01,Home Office,5830
+Furniture,2021-07-01,Consumer,14383
+Furniture,2021-07-01,Corporate,4735
+Furniture,2021-07-01,Home Office,6404
+Office Supplies,2021-07-01,Consumer,8060
+Office Supplies,2021-07-01,Corporate,5486
+Office Supplies,2021-07-01,Home Office,1858
+Technology,2021-07-01,Consumer,26637
+Technology,2021-07-01,Corporate,34844
+Technology,2021-07-01,Home Office,21925
+Furniture,2021-08-01,Consumer,8928
+Furniture,2021-08-01,Corporate,6194
+Furniture,2021-08-01,Home Office,2487
+Office Supplies,2021-08-01,Consumer,7022
+Office Supplies,2021-08-01,Corporate,2335
+Office Supplies,2021-08-01,Home Office,1740
+Technology,2021-08-01,Consumer,20488
+Technology,2021-08-01,Corporate,14037
+Technology,2021-08-01,Home Office,133
+Furniture,2021-09-01,Consumer,23394
+Furniture,2021-09-01,Corporate,13998
+Furniture,2021-09-01,Home Office,3463
+Office Supplies,2021-09-01,Consumer,4589
+Office Supplies,2021-09-01,Corporate,3352
+Office Supplies,2021-09-01,Home Office,2200
+Technology,2021-09-01,Consumer,27952
+Technology,2021-09-01,Corporate,20599
+Technology,2021-09-01,Home Office,7934
+Furniture,2021-10-01,Consumer,16441
+Furniture,2021-10-01,Corporate,946
+Furniture,2021-10-01,Home Office,2043
+Office Supplies,2021-10-01,Consumer,7515
+Office Supplies,2021-10-01,Corporate,1830
+Office Supplies,2021-10-01,Home Office,5330
+Technology,2021-10-01,Consumer,19990
+Technology,2021-10-01,Corporate,39737
+Technology,2021-10-01,Home Office,4029
+Furniture,2021-11-01,Consumer,9644
+Furniture,2021-11-01,Corporate,6633
+Furniture,2021-11-01,Home Office,2250
+Office Supplies,2021-11-01,Consumer,8081
+Office Supplies,2021-11-01,Corporate,2794
+Office Supplies,2021-11-01,Home Office,1253
+Technology,2021-11-01,Consumer,39575
+Technology,2021-11-01,Corporate,26689
+Technology,2021-11-01,Home Office,1992
+Furniture,2021-12-01,Consumer,9386
+Furniture,2021-12-01,Corporate,12190
+Furniture,2021-12-01,Home Office,5815
+Office Supplies,2021-12-01,Consumer,7131
+Office Supplies,2021-12-01,Corporate,3829
+Office Supplies,2021-12-01,Home Office,1347
+Technology,2021-12-01,Consumer,54324
+Technology,2021-12-01,Corporate,4934
+Technology,2021-12-01,Home Office,11449
+Furniture,2022-01-01,Consumer,27287
+Furniture,2022-01-01,Corporate,7070
+Furniture,2022-01-01,Home Office,3204
+Office Supplies,2022-01-01,Consumer,7120
+Office Supplies,2022-01-01,Corporate,3380
+Office Supplies,2022-01-01,Home Office,2864
+Technology,2022-01-01,Consumer,46181
+Technology,2022-01-01,Corporate,14065
+Technology,2022-01-01,Home Office,20181
+Furniture,2022-02-01,Consumer,11110
+Furniture,2022-02-01,Corporate,9877
+Furniture,2022-02-01,Home Office,2614
+Office Supplies,2022-02-01,Consumer,5372
+Office Supplies,2022-02-01,Corporate,2990
+Office Supplies,2022-02-01,Home Office,2234
+Technology,2022-02-01,Consumer,11275
+Technology,2022-02-01,Corporate,14832
+Technology,2022-02-01,Home Office,19075
+Furniture,2022-03-01,Consumer,18831
+Furniture,2022-03-01,Corporate,10540
+Furniture,2022-03-01,Home Office,10509
+Office Supplies,2022-03-01,Consumer,7168
+Office Supplies,2022-03-01,Corporate,5462
+Office Supplies,2022-03-01,Home Office,1734
+Technology,2022-03-01,Consumer,14933
+Technology,2022-03-01,Corporate,30669
+Technology,2022-03-01,Home Office,20249
+Furniture,2022-04-01,Consumer,13054
+Furniture,2022-04-01,Corporate,6341
+Furniture,2022-04-01,Home Office,10534
+Office Supplies,2022-04-01,Consumer,9897
+Office Supplies,2022-04-01,Corporate,4384
+Office Supplies,2022-04-01,Home Office,2155
+Technology,2022-04-01,Consumer,31670
+Technology,2022-04-01,Corporate,8313
+Technology,2022-04-01,Home Office,8340
+Furniture,2022-05-01,Consumer,4812
+Furniture,2022-05-01,Corporate,7411
+Furniture,2022-05-01,Home Office,6328
+Office Supplies,2022-05-01,Consumer,7020
+Office Supplies,2022-05-01,Corporate,4316
+Office Supplies,2022-05-01,Home Office,4121
+Technology,2022-05-01,Consumer,52771
+Technology,2022-05-01,Corporate,32604
+Technology,2022-05-01,Home Office,7994
+Furniture,2022-06-01,Consumer,32292
+Furniture,2022-06-01,Corporate,11564
+Furniture,2022-06-01,Home Office,1979
+Office Supplies,2022-06-01,Consumer,6802
+Office Supplies,2022-06-01,Corporate,4638
+Office Supplies,2022-06-01,Home Office,3414
+Technology,2022-06-01,Consumer,61860
+Technology,2022-06-01,Corporate,22378
+Technology,2022-06-01,Home Office,44733
+Furniture,2022-07-01,Consumer,8619
+Furniture,2022-07-01,Corporate,5298
+Furniture,2022-07-01,Home Office,2003
+Office Supplies,2022-07-01,Consumer,10111
+Office Supplies,2022-07-01,Corporate,5592
+Office Supplies,2022-07-01,Home Office,2990
+Technology,2022-07-01,Consumer,18241
+Technology,2022-07-01,Corporate,26285
+Technology,2022-07-01,Home Office,23480
+Furniture,2022-08-01,Consumer,22592
+Furniture,2022-08-01,Corporate,16228
+Furniture,2022-08-01,Home Office,1006
+Office Supplies,2022-08-01,Consumer,13428
+Office Supplies,2022-08-01,Corporate,6345
+Office Supplies,2022-08-01,Home Office,2166
+Technology,2022-08-01,Consumer,47667
+Technology,2022-08-01,Corporate,32853
+Technology,2022-08-01,Home Office,6347
+Furniture,2022-09-01,Consumer,17662
+Furniture,2022-09-01,Corporate,5135
+Furniture,2022-09-01,Home Office,4914
+Office Supplies,2022-09-01,Consumer,5574
+Office Supplies,2022-09-01,Corporate,2793
+Office Supplies,2022-09-01,Home Office,2432
+Technology,2022-09-01,Consumer,15172
+Technology,2022-09-01,Corporate,30723
+Technology,2022-09-01,Home Office,7965
+Furniture,2022-10-01,Consumer,31095
+Furniture,2022-10-01,Corporate,4229
+Furniture,2022-10-01,Home Office,7251
+Office Supplies,2022-10-01,Consumer,9952
+Office Supplies,2022-10-01,Corporate,4924
+Office Supplies,2022-10-01,Home Office,2644
+Technology,2022-10-01,Consumer,51387
+Technology,2022-10-01,Corporate,22599
+Technology,2022-10-01,Home Office,40276
+Furniture,2022-11-01,Consumer,13735
+Furniture,2022-11-01,Corporate,4259
+Furniture,2022-11-01,Home Office,5838
+Office Supplies,2022-11-01,Consumer,6251
+Office Supplies,2022-11-01,Corporate,5409
+Office Supplies,2022-11-01,Home Office,4518
+Technology,2022-11-01,Consumer,26120
+Technology,2022-11-01,Corporate,8574
+Technology,2022-11-01,Home Office,2095
+Furniture,2022-12-01,Consumer,18337
+Furniture,2022-12-01,Corporate,19831
+Furniture,2022-12-01,Home Office,1236
+Office Supplies,2022-12-01,Consumer,10543
+Office Supplies,2022-12-01,Corporate,12035
+Office Supplies,2022-12-01,Home Office,2361
+Technology,2022-12-01,Consumer,62999
+Technology,2022-12-01,Corporate,27974
+Technology,2022-12-01,Home Office,14119
+Furniture,2023-01-01,Consumer,15998
+Furniture,2023-01-01,Corporate,10274
+Furniture,2023-01-01,Home Office,8932
+Office Supplies,2023-01-01,Consumer,10708
+Office Supplies,2023-01-01,Corporate,4026
+Office Supplies,2023-01-01,Home Office,5947
+Technology,2023-01-01,Consumer,38786
+Technology,2023-01-01,Corporate,46798
+Technology,2023-01-01,Home Office,30723
+Furniture,2023-02-01,Consumer,23265
+Furniture,2023-02-01,Corporate,1612
+Furniture,2023-02-01,Home Office,5047
+Office Supplies,2023-02-01,Consumer,13500
+Office Supplies,2023-02-01,Corporate,4832
+Office Supplies,2023-02-01,Home Office,5607
+Technology,2023-02-01,Consumer,47793
+Technology,2023-02-01,Corporate,17439
+Technology,2023-02-01,Home Office,19060
+Furniture,2023-03-01,Consumer,16556
+Furniture,2023-03-01,Corporate,11325
+Furniture,2023-03-01,Home Office,7617
+Office Supplies,2023-03-01,Consumer,11167
+Office Supplies,2023-03-01,Corporate,10191
+Office Supplies,2023-03-01,Home Office,2429
+Technology,2023-03-01,Consumer,74474
+Technology,2023-03-01,Corporate,71780
+Technology,2023-03-01,Home Office,36873
+Furniture,2023-04-01,Consumer,11739
+Furniture,2023-04-01,Corporate,4972
+Furniture,2023-04-01,Home Office,756
+Office Supplies,2023-04-01,Consumer,15902
+Office Supplies,2023-04-01,Corporate,6433
+Office Supplies,2023-04-01,Home Office,5273
+Technology,2023-04-01,Consumer,41500
+Technology,2023-04-01,Corporate,19799
+Technology,2023-04-01,Home Office,21290
+Furniture,2023-05-01,Consumer,27434
+Furniture,2023-05-01,Corporate,29372
+Furniture,2023-05-01,Home Office,4759
+Office Supplies,2023-05-01,Consumer,11649
+Office Supplies,2023-05-01,Corporate,9379
+Office Supplies,2023-05-01,Home Office,2706
+Technology,2023-05-01,Consumer,88899
+Technology,2023-05-01,Corporate,41434
+Technology,2023-05-01,Home Office,9000
+Furniture,2023-06-01,Consumer,15600
+Furniture,2023-06-01,Corporate,14706
+Furniture,2023-06-01,Home Office,18411
+Office Supplies,2023-06-01,Consumer,11662
+Office Supplies,2023-06-01,Corporate,6359
+Office Supplies,2023-06-01,Home Office,6337
+Technology,2023-06-01,Consumer,94122
+Technology,2023-06-01,Corporate,39300
+Technology,2023-06-01,Home Office,42657
+Furniture,2023-07-01,Consumer,15391
+Furniture,2023-07-01,Corporate,8126
+Furniture,2023-07-01,Home Office,9735
+Office Supplies,2023-07-01,Consumer,12617
+Office Supplies,2023-07-01,Corporate,5261
+Office Supplies,2023-07-01,Home Office,4407
+Technology,2023-07-01,Consumer,97324
+Technology,2023-07-01,Corporate,44246
+Technology,2023-07-01,Home Office,10955
+Furniture,2023-08-01,Consumer,36556
+Furniture,2023-08-01,Corporate,21978
+Furniture,2023-08-01,Home Office,15227
+Office Supplies,2023-08-01,Consumer,12744
+Office Supplies,2023-08-01,Corporate,6416
+Office Supplies,2023-08-01,Home Office,7152
+Technology,2023-08-01,Consumer,53221
+Technology,2023-08-01,Corporate,44853
+Technology,2023-08-01,Home Office,30752
+Furniture,2023-09-01,Consumer,25383
+Furniture,2023-09-01,Corporate,5554
+Furniture,2023-09-01,Home Office,6925
+Office Supplies,2023-09-01,Consumer,12263
+Office Supplies,2023-09-01,Corporate,10642
+Office Supplies,2023-09-01,Home Office,4376
+Technology,2023-09-01,Consumer,53051
+Technology,2023-09-01,Corporate,37923
+Technology,2023-09-01,Home Office,33356
+Furniture,2023-10-01,Consumer,22596
+Furniture,2023-10-01,Corporate,20642
+Furniture,2023-10-01,Home Office,13936
+Office Supplies,2023-10-01,Consumer,15112
+Office Supplies,2023-10-01,Corporate,10757
+Office Supplies,2023-10-01,Home Office,4420
+Technology,2023-10-01,Consumer,115070
+Technology,2023-10-01,Corporate,46667
+Technology,2023-10-01,Home Office,5423
+Furniture,2023-11-01,Consumer,28824
+Furniture,2023-11-01,Corporate,14738
+Furniture,2023-11-01,Home Office,8321
+Office Supplies,2023-11-01,Consumer,16805
+Office Supplies,2023-11-01,Corporate,10516
+Office Supplies,2023-11-01,Home Office,3238
+Technology,2023-11-01,Consumer,43227
+Technology,2023-11-01,Corporate,28727
+Technology,2023-11-01,Home Office,25590
+Furniture,2023-12-01,Consumer,27196
+Furniture,2023-12-01,Corporate,13175
+Furniture,2023-12-01,Home Office,17929
+Office Supplies,2023-12-01,Consumer,11042
+Office Supplies,2023-12-01,Corporate,7718
+Office Supplies,2023-12-01,Home Office,8232
+Technology,2023-12-01,Consumer,123844
+Technology,2023-12-01,Corporate,27770
+Technology,2023-12-01,Home Office,59296

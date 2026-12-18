@@ -11,18 +11,18 @@
 
 set -uo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 FAILS=0
 ok()   { echo -e "  ${GREEN}ok${NC}    $*"; }
 skip() { echo -e "  ${YELLOW}SKIP${NC}  $*"; }
 fail() { echo -e "  ${RED}FAIL${NC}  $*"; FAILS=$((FAILS+1)); }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 SERVICE="${SERVICE:-AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS}"
 [[ -f "$ENV_FILE" ]] || { echo "no apps/teams/.env found" >&2; exit 1; }
-# shellcheck source=lib/env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
+# shellcheck source=../../../scripts/lib/env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
 
 CONN=""
 while [[ $# -gt 0 ]]; do
@@ -36,7 +36,7 @@ done
 HOST="$(envval TAB_BASE_HOST)"; HOST="${HOST#https://}"; HOST="${HOST%%/*}"
 [[ -n "$HOST" ]] || { echo "TAB_BASE_HOST is not set in apps/teams/.env" >&2; exit 1; }
 OBO_CLIENT_ID="$(envval OBO_CLIENT_ID)"
-SNOW=(snow); [[ -n "$CONN" ]] && SNOW=(snow -c "$CONN")
+SNOW=(snow); [[ -n "$CONN" ]] && export SNOWFLAKE_DEFAULT_CONNECTION_NAME="$CONN"  # snow 3.x rejects -c before the subcommand
 echo "Host under test: ${HOST}"
 
 echo "Edge"
@@ -75,7 +75,17 @@ else
 fi
 
 echo "Entra"
-if command -v az >/dev/null && [[ -n "$OBO_CLIENT_ID" ]]; then
+# az reads only its signed-in tenant: in another tenant the apps and bot look missing, so skip, never fail.
+AZ_OK=""
+if command -v az >/dev/null; then
+  AZ_TENANT="$(az account show --query tenantId -o tsv 2>/dev/null || true)"
+  WANT_TENANT="$(envval AZURE_TENANT_ID)"
+  if [[ -z "$AZ_TENANT" ]]; then skip "az not logged in: Entra and bot not checked (az login --tenant ${WANT_TENANT:-<AZURE_TENANT_ID>})"
+  elif [[ -n "$WANT_TENANT" && "$(tr 'A-Z' 'a-z' <<<"$AZ_TENANT")" != "$(tr 'A-Z' 'a-z' <<<"$WANT_TENANT")" ]]; then
+    skip "az is signed in to tenant ${AZ_TENANT}, not AZURE_TENANT_ID: Entra and bot not checked (az login --tenant ${WANT_TENANT})"
+  else AZ_OK=1; fi
+fi
+if [[ -n "$AZ_OK" && -n "$OBO_CLIENT_ID" ]]; then
   URIS="$(az ad app show --id "$OBO_CLIENT_ID" --query 'identifierUris' -o tsv 2>/dev/null || true)"
   if [[ -z "$URIS" ]]; then skip "az not logged in or app not readable"
   elif grep -qx "api://${HOST}/${OBO_CLIENT_ID}" <<<"$URIS"; then ok "identifier URI api://${HOST}/${OBO_CLIENT_ID}"
@@ -87,16 +97,18 @@ if command -v az >/dev/null && [[ -n "$OBO_CLIENT_ID" ]]; then
     if [[ -z "$TV" ]]; then skip "could not read the Snowflake Entra app token version"
     elif [[ "$TV" == 2 ]]; then ok "Snowflake Entra app issues v2 tokens"
     else fail "Snowflake Entra app requestedAccessTokenVersion is ${TV}, expected 2 (az ad app update --id ${SNOW_APP} --requested-access-token-version 2)"; fi
-    grep -qx upn <<<"$UPN" && ok "Snowflake Entra app has the upn optional claim" \
-      || fail "Snowflake Entra app lacks the upn optional claim (docs/teams/teams-install.md step 6a)"
+    if [[ -z "$TV" ]]; then skip "could not read the Snowflake Entra app optional claims"
+    elif grep -qx upn <<<"$UPN"; then ok "Snowflake Entra app has the upn optional claim"
+    else fail "Snowflake Entra app lacks the upn optional claim (docs/teams/teams-install.md step 6a)"; fi
   fi
+elif [[ -z "$AZ_OK" ]] && command -v az >/dev/null; then :  # tenant skip already reported
 else
   skip "az not available: identifier URI not checked"
 fi
 
 echo "Bot"
 BOT_APP_ID="$(envval BOT_APP_ID)"
-if command -v az >/dev/null && [[ -n "$BOT_APP_ID" ]]; then
+if [[ -n "$AZ_OK" && -n "$BOT_APP_ID" ]]; then
   BOT_ROWS="$(az resource list --resource-type Microsoft.BotService/botServices --query "[].[resourceGroup,name]" -o tsv 2>/dev/null || true)"
   BOT_FOUND=""
   while IFS=$'\t' read -r b_rg b_name; do
@@ -110,6 +122,7 @@ if command -v az >/dev/null && [[ -n "$BOT_APP_ID" ]]; then
   elif [[ -z "$BOT_FOUND" ]]; then fail "no Azure Bot uses BOT_APP_ID (run apps/teams/scripts/create-bot.sh; without it adding the app to a channel fails with BulkMembershipRequest)"
   elif [[ "$BOT_EP" == "https://${HOST}/api/bot/messages" ]]; then ok "bot ${BOT_FOUND} endpoint matches the edge host"
   else fail "bot ${BOT_FOUND} endpoint is ${BOT_EP:-empty}, expected https://${HOST}/api/bot/messages (run set-bot-endpoint.sh)"; fi
+elif [[ -z "$AZ_OK" ]] && command -v az >/dev/null; then :  # tenant skip already reported
 else
   skip "az not available: bot not checked"
 fi

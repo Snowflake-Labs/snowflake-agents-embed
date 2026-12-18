@@ -961,4 +961,20 @@ describe('useAgentStream unauthorized retry', () => {
     expect(turn.status).toBe('error')
     expect(turn.errorMessage).toMatch(/session has expired/)
   })
+  it('does not remint on an authoritative agent_forbidden 403', async () => {
+    const onUnauthorized = vi.fn().mockResolvedValue('fresh-tok')
+    setHostAdapter({ baseUrl: () => '', headers: () => ({}), onUnauthorized })
+    vi.spyOn(api, 'streamAgentRun').mockImplementation(async function* () {
+      throw new ApiError('no access', 403, 'agent_forbidden')
+    } as any)
+
+    const tempId = useChatStore.getState().newThread('DB.SCH.AG')
+    const { result } = renderHook(() => useAgentStream('tok'))
+    await act(async () => {
+      await result.current.stream({ tempId, query: 'q', agentFqn: 'DB.SCH.AG' })
+    })
+
+    expect(onUnauthorized).not.toHaveBeenCalled()
+    expect(useChatStore.getState().openThreads[tempId].turns.at(-1)!.status).toBe('error')
+  })
 })

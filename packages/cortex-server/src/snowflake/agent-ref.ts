@@ -17,6 +17,27 @@ export function isAllowedAgent(fqn: string, allowList: AgentEntry[]): boolean {
   return allowList.some((e) => e.fqn.trim().toUpperCase() === needle)
 }
 
+export interface AgentPolicy {
+  readonly agentDiscovery: 'static' | 'dynamic'
+  readonly agentAllowList: AgentEntry[]
+}
+
+/**
+ * The agent policy for one caller. A credential that carries its own allow-list (a tenant's)
+ * forces static mode with that list, narrowed to the admin list when one is in force, so a
+ * credential can only ever narrow what the deployment allows.
+ */
+export function agentPolicyFor(
+  config: AgentPolicy,
+  cred: { readonly agentAllowList?: readonly AgentEntry[] },
+): AgentPolicy {
+  if (!cred.agentAllowList) return config
+  const own = [...cred.agentAllowList]
+  const agentAllowList =
+    config.agentDiscovery === 'static' ? own.filter((e) => isAllowedAgent(e.fqn, config.agentAllowList)) : own
+  return { agentDiscovery: 'static', agentAllowList }
+}
+
 export type AgentAuthFailure =
   | { ok: false; status: 400; error: string }
   | { ok: false; status: 403; error: string }

@@ -3,6 +3,7 @@
 import { useState, memo } from 'react'
 import type { ThreadSummary } from '../../api/threads.js'
 import { renameThread, deleteThread } from '../../api/threads.js'
+import { THREAD_SOURCE_COWORK } from '../../api/threadSource.js'
 import { useChatStore } from '../../store/chatStore.js'
 import { removeThreadAgent } from '../../lib/threadAgents.js'
 import { PinIcon, ArchiveIcon, PencilIcon, TrashIcon } from '../Chat/composer/icons.js'
@@ -66,7 +67,7 @@ function HistoryItemImpl({
         >
           {pinned && <span className="history-pin-badge" aria-hidden><PinIcon /></span>}
           {summary.thread_name?.trim() || 'New Chat'}
-          {summary.source === 'cowork' && (
+          {summary.source === THREAD_SOURCE_COWORK && (
             <span className="history-source-badge">CoWork</span>
           )}
         </button>

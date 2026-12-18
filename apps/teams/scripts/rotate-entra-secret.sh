@@ -21,10 +21,7 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
@@ -46,13 +43,7 @@ done
 command -v az >/dev/null || die "az CLI not found on PATH"
 command -v python3 >/dev/null || die "python3 not found on PATH"
 
-envval() {
-  local raw
-  raw="$({ grep -iE "^[[:space:]]*$1[[:space:]]*=" "$ENV_FILE" || true; } \
-    | head -1 | sed 's/^[^=]*=[[:space:]]*//' | tr -d '\r' | sed 's/[[:space:]]*$//')"
-  raw="${raw#\"}"; raw="${raw%\"}"; raw="${raw#\'}"; raw="${raw%\'}"
-  printf '%s' "$raw"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
 
 if [[ "$TARGET" == obo ]]; then ID_KEY=OBO_CLIENT_ID; SECRET_KEY=OBO_CLIENT_SECRET
 else ID_KEY=BOT_APP_ID; SECRET_KEY=BOT_APP_SECRET; fi

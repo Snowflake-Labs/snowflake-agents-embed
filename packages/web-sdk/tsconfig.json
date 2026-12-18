@@ -1,0 +1,6 @@
+{
+  "extends": "../chat-core/config/tsconfig.host.json",
+  "compilerOptions": { "paths": { "@snowflake-agents/web-sdk/protocol": ["../web-sdk-client/src/protocol.ts"] } },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-setup.ts", "src/test/**"]
+}

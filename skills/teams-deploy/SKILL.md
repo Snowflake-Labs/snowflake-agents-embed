@@ -68,7 +68,7 @@ cd packages/teams-edge && npx wrangler whoami
 
 Required `apps/teams/.env` keys (presence only; do not echo values):
 
-`SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PAT`, `AZURE_TENANT_ID`, `BOT_APP_ID`, `BOT_APP_SECRET`, `OBO_CLIENT_ID`, `OBO_CLIENT_SECRET`, `SNOWFLAKE_SCOPE`, `SNOWFLAKE_ENTRA_APP_ID`, `TEAMS_APP_ID`, `DEFAULT_AGENT_FQN`, `APPS_API_HOST`, `SPCS_INGRESS_HOST`, `CLOUDFLARE_API_TOKEN`, and `TAB_BASE_HOST` or `TAB_BASE_URL`. `.env.example` groups these as Required, Optional and Auto; the dev, e2e and Node-edge keys are in `.env.dev.example`, `.env.test.example` and `.env.node-edge.example`.
+`SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PAT`, `AZURE_TENANT_ID`, `BOT_APP_ID`, `BOT_APP_SECRET`, `OBO_CLIENT_ID`, `OBO_CLIENT_SECRET`, `SNOWFLAKE_SCOPE`, `SNOWFLAKE_ENTRA_APP_ID`, `TEAMS_APP_ID`, `DEFAULT_AGENT_FQN`, `APPS_API_HOST`, `SPCS_INGRESS_HOST`, `CLOUDFLARE_API_TOKEN`, and `TAB_BASE_HOST` or `TAB_BASE_URL`. `.env.example` groups these as Required, Optional and Auto; commented sections at its end hold the local dev and Node-edge keys, and the e2e keys are in `.env.test.example`.
 
 Also required for Path A: `SNOWFLAKE_ENTRA_APP_ID` (the Snowflake OAuth resource app) and `DEFAULT_AGENT_FQN`. `set-bot-endpoint.sh` needs an Azure Bot Service in `AZURE_TENANT_ID`; without one it reports no botServices. `bash apps/teams/scripts/create-bot.sh` (dry run first; `--apply` after the user confirms, it creates Azure resources) creates the resource group, bot and Teams channel idempotently. The personal tab works without it, but adding the app to a channel fails with `BulkMembershipRequest`.
 
@@ -231,7 +231,7 @@ The role also needs grants on every tool the agent uses (semantic view and its t
 
 ## 5. Cloudflare Worker
 
-The edge is one Cloudflare Worker (`packages/teams-edge`): it serves the tab's `dist/` and owns `/api/*`, `/token/exchange` and `/token/link`. Run Wrangler from `packages/teams-edge`. Keep the host that already owns `TAB_BASE_HOST`. Do **not** stand up a second host — Entra SSO fails with "Couldn't sign you in" until that host is on the Entra app. Moving an existing `*.pages.dev` install: [docs/teams/teams-install.md § 6](../../docs/teams/teams-install.md#6-pages-to-worker-cutover).
+The edge is one Cloudflare Worker (`packages/teams-edge`): it serves the tab's `dist/` and owns `/api/*`, `/token/exchange` and `/token/link`. Run Wrangler from `packages/teams-edge`. Keep the host that already owns `TAB_BASE_HOST`. Do **not** stand up a second host — Entra SSO fails with "Couldn't sign you in" until that host is on the Entra app. Moving an existing `*.pages.dev` install: [docs/teams/teams-install.md Appendix A](../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover).
 
 Both scripts refuse to run when the Worker does not already exist on the logged-in Cloudflare account (a typo would otherwise silently create a new Worker); pass `--create` to `set-edge-secrets.sh` (and `deploy-tab.sh`) on a first install. `deploy-tab.sh` also fails early if `npm install` has not been run. Worker name (both scripts, from `apps/teams/.env` only): `EDGE_WORKER_NAME`, else legacy `PAGES_PROJECT`, else the first label of a `*.workers.dev` `TAB_BASE_HOST` (a `*.pages.dev` host is rejected: this edge deploys as a Worker on `workers.dev` or a custom domain), else `agents-embed-teams`. The workers.dev host is `<worker>.<account-subdomain>.workers.dev`; a custom domain goes in `.env` as `EDGE_CUSTOM_DOMAIN` (rendered into the deploy config) or the dashboard (Workers & Pages → worker → Settings → Domains & Routes). See [B.4](../../docs/teams/teams-native-app.md#b4-cloudflare-worker).
 
@@ -343,7 +343,7 @@ The agent does not run these (hard rule); give the user the command with the `!`
 | Script | Proves | Limits |
 | --- | --- | --- |
 | `validate-env.sh [--live]` | `.env` keys, GUIDs, host formats (no `pages.dev`), scope shape, secret lengths, tooling; `--live` checks `SPCS_INGRESS_HOST` against `SHOW ENDPOINTS`. Read-only. `deploy-spcs.sh` runs it first (`--skip-validate` to bypass) | Does not contact Entra or Cloudflare |
-| `smoke-test.sh` | Edge status codes (400 / 401 / 200), service READY, live CORS origin, Entra identifier URI, built manifest host. Read-only. `deploy-spcs.sh` runs it last | Unavailable checks print SKIP; a stale manifest zip fails it |
+| `smoke-test.sh [-c <snow connection>]` | Edge status codes (400 / 401 / 200), service READY, live CORS origin, Entra identifier URI, built manifest host. Read-only. `deploy-spcs.sh` runs it last | Takes `-c`, not a `CONN` env var (`SERVICE` env still works). Unavailable checks print SKIP; the Entra and Bot checks SKIP when `az` is in another tenant (`az login --tenant $AZURE_TENANT_ID`); a stale manifest zip fails it |
 
 ## Cleanup
 
@@ -351,7 +351,7 @@ Delete `temp/alter-teams-secrets.sql` and any saved HAR when done; both can hold
 
 ## Tear down
 
-Only if the user asks. See [docs/teams/teams-install.md § 5](../../docs/teams/teams-install.md#5-tear-down) (Path B: [B.6](../../docs/teams/teams-native-app.md#b6-tear-down-path-b)). Confirm before `snow app teardown --cascade --force --no-interactive` from `apps/teams/native-app`, before `cd packages/teams-edge && npx wrangler delete --name <worker>`, and before dropping `AGENTS_TEAMS_NETWORK` (unset `NETWORK_POLICY` on `CORTEX_TEAMS_OAUTH` and the PAT user first if the tab 8 policies were applied).
+Only if the user asks. Use the [teams-teardown](../teams-teardown/SKILL.md) skill (run stacks: `apps/teams/scripts/teardown.sh <run> plan|down`). See [docs/teams/teams-install.md § 9](../../docs/teams/teams-install.md#9-tear-down) (Path B: [B.6](../../docs/teams/teams-native-app.md#b6-tear-down-path-b)). Confirm before `snow app teardown --cascade --force --no-interactive` from `apps/teams/native-app`, before `cd packages/teams-edge && npx wrangler delete --name <worker>`, and before dropping `AGENTS_TEAMS_NETWORK` (unset `NETWORK_POLICY` on `CORTEX_TEAMS_OAUTH` and the PAT user first if the tab 8 policies were applied).
 
 ## Changing TAB_BASE_HOST, or rolling an existing install
 

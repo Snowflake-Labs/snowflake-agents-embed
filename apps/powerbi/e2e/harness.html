@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>powerbi e2e harness</title>
+    <style>html,body,#report{margin:0;height:100%;width:100%}</style>
+    <script src="/powerbi.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script>
+      window.__embed = function (cfg) {
+        var pbi = window['powerbi-client']
+        var service = new pbi.service.Service(pbi.factories.hpmFactory, pbi.factories.wpmpFactory, pbi.factories.routerFactory)
+        window.__report = service.embed(document.getElementById('report'), {
+          type: 'report',
+          id: cfg.reportId,
+          embedUrl: cfg.embedUrl,
+          accessToken: cfg.embedToken,
+          tokenType: pbi.models.TokenType.Embed,
+          settings: { panes: { filters: { visible: false }, pageNavigation: { visible: false } } },
+        })
+        window.__loaded = new Promise(function (resolve, reject) {
+          window.__report.on('rendered', function () { resolve(true) })
+          window.__report.on('error', function (e) { reject(new Error(JSON.stringify(e.detail))) })
+        })
+        return true
+      }
+    </script>
+  </body>
+</html>

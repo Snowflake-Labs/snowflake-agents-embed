@@ -1,7 +1,7 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
 import type { Hono } from 'hono'
-import { resolveAuthorizedAgent } from '../snowflake/agent-ref.js'
+import { agentPolicyFor, resolveAuthorizedAgent } from '../snowflake/agent-ref.js'
 import { getAgentDetails } from '../snowflake/agent-details.js'
 import { connectorsUrlFromAccount } from '../snowflake/connectors-url.js'
 import { isCredentialFailure } from '../host/credentialResolver.js'
@@ -17,10 +17,11 @@ export function registerMcpOAuthRoutes(app: Hono, deps: CortexRouteDeps) {
   app.get('/api/mcp/connections', async (c) => {
     const cred = await deps.host.credentials.resolve(c)
     if (isCredentialFailure(cred)) return c.json({ error: cred.error }, cred.status)
+    const policy = agentPolicyFor(deps.config, cred)
 
     const fqn = c.req.query('fqn') ?? deps.config.defaultAgentFqn
     if (!fqn) return c.json({ error: 'Missing fqn' }, 400)
-    const authorized = resolveAuthorizedAgent(fqn, deps.config.agentDiscovery, deps.config.agentAllowList)
+    const authorized = resolveAuthorizedAgent(fqn, policy.agentDiscovery, policy.agentAllowList)
     if (!authorized.ok) {
       return c.json(
         { error: authorized.status === 400 ? 'Invalid fqn' : authorized.error },

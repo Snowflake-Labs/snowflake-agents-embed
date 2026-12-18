@@ -10,7 +10,7 @@ vi.mock('../core/bot-link', async (orig) => ({
 
 import worker, { workerRuntime, type WorkerEnv } from './index'
 import { saveLink, verifyBotRequest, type KvLike } from '../core/bot-link'
-import { defaultRuntime } from '../core/runtime'
+import { defaultRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 const SECRET = 'bot-link-secret-bot-link-secret-00'
 const SPCS_BASE = 'https://pl.example.privatelink.snowflakecomputing.app'
