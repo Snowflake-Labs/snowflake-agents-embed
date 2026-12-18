@@ -1,0 +1,47 @@
+Snowflake Agents Embed
+Copyright 2026 Snowflake Inc.
+
+This is an open-source sample application published under Snowflake Labs.
+It is provided as-is, is not an officially supported Snowflake product, and
+carries no SLA or warranty. Use at your own risk.
+
+The project calls public Snowflake Cortex Agents APIs. It is distinct from
+official Snowflake CoWork (the first-party Snowsight interface for agents)
+and from the official Cortex Agents Microsoft Teams integration.
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+Third-party notices
+
+- Plus Jakarta Sans (packages/chat-core/src/styles/PlusJakartaSans-VariableFont_wght.woff2)
+  is Copyright 2020 The Plus Jakarta Sans Project Authors
+  (https://github.com/tokotype/PlusJakartaSans) and is licensed under the
+  SIL Open Font License 1.1. The license text is in
+  packages/chat-core/src/styles/OFL.txt.
+
+- jszip (transitive, via deck.gl / loaders.gl) is dual-licensed
+  "MIT OR GPL-3.0-or-later". It is used here under its MIT option.
+
+- @resvg/resvg-js and its platform binaries (packages/slack-server and
+  packages/jira-server, used to render chart images) are licensed MPL-2.0. They are
+  used unmodified as npm dependencies and ship in the Slack and Jira server
+  container images. Source:
+  https://github.com/yisibl/resvg-js.
+
+- @forge/bridge and the @forge/egress, @forge/i18n, @forge/manifest and
+  @forge/resolver packages it pulls in (packages/jira) are licensed under the
+  Atlassian Developer Terms
+  (https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/),
+  not an open source license. They are used unmodified as npm dependencies and are
+  not vendored; @forge/bridge is bundled into the Jira Custom UI build.
+
+- Development tooling only: the optional @img/sharp-libvips-* packages pulled in
+  by wrangler/miniflare are licensed LGPL-3.0-or-later. They are not bundled into
+  or distributed with this project's build outputs.
+
+- Development tooling only: lightningcss (via vite) is licensed MPL-2.0, and
+  caniuse-lite (via browserslist) is licensed CC-BY-4.0. They run at build or
+  lint time and are not bundled into or distributed with the build outputs.
+
+Other npm dependencies are used under their own licenses, as recorded in
+package-lock.json.

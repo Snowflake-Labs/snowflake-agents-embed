@@ -1,0 +1,36 @@
+spec:
+  containers:
+    - name: agents-tableau-app
+      image: /agents_tableau_app_db/public/image_repo/agents-tableau-app:{{IMAGE_TAG}}
+      env:
+        TABLEAU_AUTH_MODE: {{TABLEAU_AUTH_MODE}}
+        SNOWFLAKE_HOST_MODE: account
+        ARTIFACTS_INTEGRATION_ENABLED: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+        TABLEAU_ALLOW_WRITEBACK: "true"
+        TABLEAU_WRITEBACK_KINDS: applyFilter,clearFilter,changeParameter,selectMarks
+{{EXTRA_ENV}}
+      secrets:
+{{SECRETS}}
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true
+      corsSettings:
+        Access-Control-Allow-Origin: ["https://{{TAB_BASE_HOST}}"]
+        Access-Control-Allow-Methods: ["POST", "GET"]
+        Access-Control-Allow-Headers: ["Authorization", "Content-Type", "X-User-Access-Token", "X-Agents-Session"]

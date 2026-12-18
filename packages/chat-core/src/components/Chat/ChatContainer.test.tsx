@@ -118,7 +118,7 @@ describe('ChatContainer record context', () => {
         snowflakeToken="t"
         connected
         ShareButton={FakeShareButton}
-        currentUserName="Jordan Rivera"
+        currentUserName="Alex Ross"
       />,
     )
 
@@ -126,7 +126,7 @@ describe('ChatContainer record context', () => {
     await waitFor(() => expect(stream).toHaveBeenCalledTimes(1))
     const first = stream.mock.calls[0][0]
     expect(first.query).toBe('What changed today?')
-    expect(first.currentUserName).toBe('Jordan Rivera')
+    expect(first.currentUserName).toBe('Alex Ross')
 
     // The transcript still shows only what the user typed.
     const turns = useChatStore.getState().openThreads[first.tempId].turns

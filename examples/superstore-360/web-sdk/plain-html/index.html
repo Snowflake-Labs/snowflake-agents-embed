@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Copyright 2026 Snowflake Inc. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Superstore portal: plain HTML embed</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 1fr 420px; height: 100vh; }
+    main { padding: 24px; overflow: auto; }
+    aside { border-left: 1px solid #ddd; }
+    snowflake-agent-chat { height: 100%; }
+    label { display: block; margin: 12px 0 4px; }
+    #log { white-space: pre-wrap; background: #f6f6f6; padding: 8px; font: 12px ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Superstore portal</h1>
+    <p>The chat on the right is the Superstore 360 agent, framed from the edge. The region you pick is sent
+      to the agent as page context, and the agent may ask this page to change it with a <code>setFilter</code> action.</p>
+    <label for="region">Region</label>
+    <select id="region">
+      <option value="">All regions</option>
+      <option>Central</option><option>North</option><option>South</option>
+    </select>
+    <h2>Events</h2>
+    <div id="log"></div>
+  </main>
+  <aside><snowflake-agent-chat id="chat" agent="SUPERSTORE.AGENTS.SUPERSTORE_360_AGENT" allowed-actions="setFilter"></snowflake-agent-chat></aside>
+
+  <script type="module">
+    const log = (line) => { document.querySelector('#log').textContent += `${line}\n` }
+    const { edgeUrl, jwt } = await (await fetch('/config.json')).json()
+
+    // The SDK is public code served by the edge; it registers <snowflake-agent-chat>.
+    await new Promise((ok, fail) => {
+      const s = document.createElement('script')
+      s.src = `${edgeUrl}/sdk.js`
+      s.onload = ok
+      s.onerror = () => fail(new Error(`could not load ${s.src}; is local-stack.sh running?`))
+      document.head.append(s)
+    }).catch((e) => { log(e.message); throw e })
+
+    const chat = document.querySelector('#chat')
+    const region = document.querySelector('#region')
+    const context = () => ({ page: 'orders', filters: { Region: region.value || 'All' } })
+
+    // Properties, never attributes: no token or handler lands in the DOM.
+    if (jwt) {
+      chat.tokenProvider = async () => {
+        const res = await fetch('/dev/token', { cache: 'no-store' })
+        if (!res.ok) throw new Error(`/dev/token ${res.status}`)
+        return res.json() // { token, expiresIn }
+      }
+    }
+    chat.context = context()
+    chat.actionHandler = (action) => {
+      if (action.kind !== 'setFilter') return { ok: false, message: `Not handled: ${action.kind}` }
+      if (action.field !== 'Region') return { ok: false, message: `This page can only filter Region, not ${action.field}.` }
+      if (action.op === 'clear') region.value = ''
+      else if (action.op === 'eq' && [...region.options].some((o) => o.value === action.value)) region.value = action.value
+      else return { ok: false, message: `No such region: ${JSON.stringify(action.value)}` }
+      chat.context = context()
+      return { ok: true, message: `Region set to ${region.value || 'All'}` }
+    }
+    region.addEventListener('change', () => { chat.context = context() })
+
+    for (const name of ['ready', 'error', 'authError', 'action', 'threadChange', 'agentChange']) {
+      chat.addEventListener(`snowflake-agent:${name}`, (e) => log(`${name} ${JSON.stringify(e.detail)}`))
+    }
+    chat.setAttribute('edge-url', edgeUrl) // mounts now that the properties are set
+  </script>
+</body>
+</html>

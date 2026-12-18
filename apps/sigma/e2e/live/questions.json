@@ -1,0 +1,12 @@
+[
+  { "id": "total-sales", "ask": "What is the total of Sales in this element?", "expect": {}, "rubric": "Gives a single total for Sales with a plausible figure, not a generic statement." },
+  { "id": "sales-by-region", "ask": "What are total sales by region? Show a chart.", "expect": { "artifact": "chart" }, "rubric": "Reports total sales for each region with plausible figures and names the largest region." },
+  { "id": "profit-by-category", "ask": "Show profit by product category as a table.", "expect": { "artifact": "table" }, "rubric": "Lists profit for each product category and identifies which category earns the most." },
+  { "id": "top-customers", "ask": "Who are the top 5 customers by sales?", "expect": { "artifact": "table" }, "rubric": "Names five customers with sales figures in descending order." },
+  { "id": "yearly-trend", "ask": "How have sales trended by year? Chart it.", "expect": { "artifact": "chart" }, "rubric": "Describes sales per year and states whether the trend rises, falls or is mixed." },
+  { "id": "worst-subcategory", "ask": "Which sub-category has the lowest profit?", "expect": {}, "rubric": "Names one sub-category as lowest profit and gives its profit, which may be negative." },
+  { "id": "what-controls", "ask": "What controls and filters are set in this workbook?", "expect": {}, "rubric": "Lists the workbook controls (Region, Min Sales, Order Date) with their current values or says none are set." },
+  { "id": "segment-share", "ask": "What share of sales comes from each customer segment?", "expect": { "artifact": "table" }, "rubric": "Gives each segment's share of sales as percentages that sum to roughly 100." },
+  { "id": "control-action", "ask": "Only show the South region", "expect": { "action": "setControl" }, "rubric": "Confirms the Region control is now set to South." },
+  { "id": "state-ranking", "ask": "Top 3 states by profit", "expect": {}, "rubric": "Names three states ranked by profit with figures." }
+]

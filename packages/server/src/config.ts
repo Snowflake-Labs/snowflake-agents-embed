@@ -6,6 +6,11 @@ import {
   requireEnv,
   type CortexRuntimeConfig,
 } from '@snowflake-agents-embed/cortex-server/config/runtime'
+import {
+  assertNotInsecureInProduction,
+  parseOriginList,
+  resolveBindHost,
+} from '@snowflake-agents-embed/cortex-server/config/guards'
 
 /**
  * Deliberately NOT shared with packages/relay's AuthMode - the two describe different
@@ -63,27 +68,17 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
     )
   }
   const authMode = rawMode as AuthMode
-  const insecure = env.ALLOW_INSECURE_AUTH_MODE === '1'
   // local-pat answers every query under the shared PAT and local-oauth skips the Entra gate on
   // some routes; neither may boot in a production image unless explicitly overridden.
-  if (authMode !== 'production' && env.NODE_ENV === 'production' && !insecure) {
-    throw new Error(
-      `TEAMS_AUTH_MODE "${authMode}" is not allowed when NODE_ENV=production. Use 'production', ` +
-        'or set ALLOW_INSECURE_AUTH_MODE=1 for a throwaway local container.',
-    )
-  }
-  const defaultHost = authMode === 'production' ? '0.0.0.0' : '127.0.0.1'
-  const host = env.HOST || defaultHost
-  const loopback = host === '127.0.0.1' || host === '::1' || host === 'localhost'
-  if (authMode !== 'production' && !loopback && !insecure) {
-    throw new Error(
-      `TEAMS_AUTH_MODE "${authMode}" cannot bind ${host}; use 127.0.0.1 or set ALLOW_INSECURE_AUTH_MODE=1.`,
-    )
-  }
+  const guard = { label: 'TEAMS_AUTH_MODE', mode: authMode, insecure: authMode !== 'production', env }
+  assertNotInsecureInProduction({ ...guard, productionHint: "'production'" })
+  const host = resolveBindHost({ ...guard, defaultHost: authMode === 'production' ? '0.0.0.0' : '127.0.0.1' })
   // Requires SNOWFLAKE_ACCOUNT first, before the auth-mode-specific checks below - a
   // misconfigured production deploy missing both should report the Snowflake account,
   // not Azure, since that's the more fundamental omission.
-  const base = parseCortexRuntimeConfig(env)
+  const base = parseCortexRuntimeConfig(env, {
+    forwardsUserTokens: authMode === 'production' || authMode === 'local-oauth',
+  })
 
   if (authMode === 'production' || authMode === 'local-oauth') {
     requireEnv(env, 'AZURE_TENANT_ID')
@@ -92,10 +87,7 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
     requireEnv(env, 'SNOWFLAKE_SCOPE')
   }
 
-  const allowedOrigins = (env.ALLOWED_ORIGINS ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean)
+  const allowedOrigins = parseOriginList(env.ALLOWED_ORIGINS)
   if (authMode === 'production' && allowedOrigins.length === 0) {
     throw new Error('Missing required environment variable: ALLOWED_ORIGINS')
   }

@@ -1,0 +1,86 @@
+# CREATE SERVICE spec for jira-server. Used only by `deploy-spcs.sh --create`, which renders a temp copy:
+# <your-account>, JIRA_AUTH_MODE, JIRA_BOT_TRIGGER, JIRA_BOT_WRITEBACK_KINDS and the JIRA_PORTAL_* values from apps/jira/.env, the CONFIG schema from SECRET_SCHEMA,
+# and for keypair-service JIRA_ALLOW_KEYPAIR and SNOWFLAKE_USER. Later deploys alter the live spec (DESCRIBE SERVICE), so
+# edit the env block there or recreate the service. Write-back is on here: the admin ceiling allows the kinds below and
+# each project's settings narrow them (default-deny when unset). Every secret below exists from bootstrap-snowflake.sql
+# (empty until fill-secrets.sh --apply); the server ignores the empty ones its mode does not use.
+# No credential lives in this file (secrets come from Snowflake SECRET objects).
+spec:
+  containers:
+    - name: agents-jira-app
+      image: /agents_jira_app_db/public/image_repo/agents-jira-app:latest
+      env:
+        # external-oauth (default) | keypair-service | pat. local-pat is refused here.
+        JIRA_AUTH_MODE: external-oauth
+        SNOWFLAKE_ACCOUNT: <your-account>
+        JIRA_ALLOW_WRITEBACK: "true"
+        JIRA_WRITEBACK_KINDS: addComment,updateFields,createIssue,linkIssues,transitionIssue,openIssue,searchJql
+        JIRA_ALLOW_ISSUE_CONTEXT: "true"
+        # Comment bot. Dedupe and thread state; written with the service's own token, so the service needs
+        # QUERY_WAREHOUSE (deploy-spcs.sh --create sets it from JIRA_QUERY_WAREHOUSE).
+        JIRA_STATE_TABLE: AGENTS_JIRA_APP_DB.STATE.JIRA_STATE
+        # Without JIRA_STATE_TABLE, production needs JIRA_SINGLE_REPLICA=1 (in-memory dedupe, one instance).
+        # JIRA_SINGLE_REPLICA: "1"
+        # The bot answers when @mentioned or when a comment starts with this; the edge uses the same value.
+        JIRA_BOT_TRIGGER: /snowflake
+        # Write-back kinds the bot may run from a comment, under the ceiling above. Empty = none.
+        JIRA_BOT_WRITEBACK_KINDS: ""
+        # Service-desk portal: off | keypair-service. keypair-service answers portal customers as
+        # JIRA_PORTAL_SNOWFLAKE_USER (role AGENTS_JIRA_PORTAL) with JIRA_PORTAL_AGENT_FQN only.
+        JIRA_PORTAL_AUTH_MODE: "off"
+        JIRA_PORTAL_SNOWFLAKE_USER: ""
+        JIRA_PORTAL_AGENT_FQN: ""
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+      secrets:
+        # Required in every mode: the edge sends it as X-Agents-Session (32+ chars).
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.JIRA_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: JIRA_SHARED_SECRET
+        # pat mode: the service user's PAT (shared identity).
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        # keypair-service mode: PKCS#8 PEM for SNOWFLAKE_USER.
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.SNOWFLAKE_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PRIVATE_KEY
+        # JIRA_PORTAL_AUTH_MODE=keypair-service: PKCS#8 PEM for JIRA_PORTAL_SNOWFLAKE_USER.
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.JIRA_PORTAL_SNOWFLAKE_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: JIRA_PORTAL_SNOWFLAKE_PRIVATE_KEY
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        # The Forge Custom UI origin(s); bare https, comma-separated.
+        - snowflakeSecret:
+            objectName: AGENTS_JIRA_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

@@ -1,0 +1,36 @@
+spec:
+  containers:
+    - name: agents-sigma-app
+      image: /agents_sigma_app_db/public/image_repo/agents-sigma-app:{{IMAGE_TAG}}
+      env:
+        SIGMA_AUTH_MODE: {{SIGMA_AUTH_MODE}}
+        SNOWFLAKE_HOST_MODE: account
+        ARTIFACTS_INTEGRATION_ENABLED: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+        SIGMA_ALLOW_WRITEBACK: "true"
+        SIGMA_WRITEBACK_KINDS: setControl,clearControl
+{{EXTRA_ENV}}
+      secrets:
+{{SECRETS}}
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true
+      corsSettings:
+        Access-Control-Allow-Origin: ["https://app.sigmacomputing.com"]
+        Access-Control-Allow-Methods: ["POST", "GET"]
+        Access-Control-Allow-Headers: ["Authorization", "Content-Type", "X-User-Access-Token", "X-Agents-Session"]

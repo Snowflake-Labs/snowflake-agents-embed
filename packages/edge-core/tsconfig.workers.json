@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src/runtime.ts", "src/worker-runtime.ts", "src/path.ts", "src/strip-headers.ts", "src/filter-headers.ts", "src/body-limit.ts", "src/edge-session.ts", "src/account-link.ts", "src/api-proxy.ts", "src/router.ts", "src/security-headers.ts", "src/worker-app.ts"]
+}

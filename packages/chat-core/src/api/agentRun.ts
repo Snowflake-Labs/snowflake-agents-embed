@@ -3,6 +3,7 @@
 import type { FileAttachment } from '../types.js'
 import { getHostAdapter } from '../host/hostAdapter.js'
 import { throwFromResponse } from './apiError.js'
+import { hostFetch } from './hostFetch.js'
 import { parseSseStream } from './sseParser.js'
 import type { AgentEvent } from './sseParser.js'
 import { getFeatureFlags } from '../lib/featureFlags.js'
@@ -40,11 +41,19 @@ function retryAfterMs(res: Response, fallback: number): number {
   return fallback
 }
 
-async function postAgentRun(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+async function postAgentRun(
+  url: string,
+  init: RequestInit,
+  signal: AbortSignal | undefined,
+  snowflakeToken: string,
+): Promise<Response> {
   let waited = 0
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, init)
+      // hostFetch remints once on 401/403 (expired sid) before we decide whether the
+      // status is a transport retry. Agent-run used raw fetch, so a mid-stream expiry
+      // never hit /oauth/refresh and surfaced as "session has expired".
+      const res = await hostFetch(snowflakeToken, url, init)
       const retryable = RETRYABLE.has(res.status)
       if (res.ok || !retryable || attempt >= RETRY_DELAYS_MS.length) return res
       const wait = retryAfterMs(res, RETRY_DELAYS_MS[attempt])
@@ -138,7 +147,7 @@ export async function* streamAgentRun(opts: {
       messages: [{ role: 'user', content: contentParts }],
       ...(textAttachments.length ? { attachments: textAttachments } : {}),
     }),
-  }, opts.signal)
+  }, opts.signal, opts.snowflakeToken)
   if (!res.ok) await throwFromResponse(res, 'Agent run error')
   // Larger than the relay's 15s SSE ping so a silent-but-alive stream is not
   // killed; smaller than the 300s total-stream bound so a dropped connection

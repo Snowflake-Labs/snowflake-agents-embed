@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { REQUEST_ALLOW } from '../core/strip-headers'
+import { REQUEST_ALLOW } from '@snowflake-agents-embed/edge-core/strip-headers'
 import { clientIpFrom, createNodeEdge, rebuildRequest, type NodeEdge } from './app'
 import { loadNodeConfig } from './config'
 

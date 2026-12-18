@@ -1,8 +1,7 @@
 # Copyright 2026 Snowflake Inc.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Paused (open-pull-requests-limit: 0) while this repo stages in Snowflake-Solutions.
-# Remove the limits when the repo moves to Snowflake-Labs.
+# Version-update PRs are paused (open-pull-requests-limit: 0). Remove the limits to turn them back on.
 version: 2
 updates:
   - package-ecosystem: npm

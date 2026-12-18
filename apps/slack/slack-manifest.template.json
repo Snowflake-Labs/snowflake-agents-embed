@@ -1,0 +1,78 @@
+{
+  "_metadata": { "major_version": 2, "minor_version": 1 },
+  "display_information": {
+    "name": "Snowflake Agents",
+    "description": "Chat with Snowflake Cortex agents (unofficial)",
+    "background_color": "#29b5e8",
+    "long_description": "Ask Snowflake Cortex agents questions in DMs, channels and the assistant pane. Answers stream in with tables, charts and citations. Open the full analysis in the web chat. This is an unofficial community app and is not supported by Snowflake."
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": true,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "assistant_view": {
+      "assistant_description": "Ask your Snowflake Cortex agents about your data.",
+      "suggested_prompts": []
+    },
+    "bot_user": { "display_name": "Snowflake Agents", "always_online": true },
+    "slash_commands": [
+      {
+        "command": "/snowflake",
+        "url": "${EDGE_PUBLIC_URL}/api/slack/commands",
+        "description": "Ask a Snowflake agent, pick an agent, or sign in",
+        "usage_hint": "[question] | agents | starters | channel-agent <fqn>|reset | logout | help",
+        "should_escape": false
+      }
+    ],
+    "shortcuts": [
+      {
+        "name": "Ask Snowflake",
+        "type": "message",
+        "callback_id": "ask_snowflake",
+        "description": "Ask a Snowflake agent about this message"
+      }
+    ],
+    "unfurl_domains": ["${EDGE_HOST}"]
+  },
+  "oauth_config": {
+    "redirect_urls": ["${EDGE_PUBLIC_URL}/link/slack/callback"],
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "assistant:write",
+        "chat:write",
+        "commands",
+        "files:write",
+        "im:history",
+        "links:read",
+        "links:write",
+        "users:read"
+      ],
+      "user": ["openid"]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "${EDGE_PUBLIC_URL}/api/slack/events",
+      "bot_events": [
+        "app_home_opened",
+        "app_mention",
+        "app_uninstalled",
+        "assistant_thread_context_changed",
+        "assistant_thread_started",
+        "link_shared",
+        "message.im",
+        "tokens_revoked"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "${EDGE_PUBLIC_URL}/api/slack/interactivity"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

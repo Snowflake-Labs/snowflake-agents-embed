@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect } from 'vitest'
 import { decodeJwtPayload, nameFromUpn, nameFromEntraToken, resolveUserName } from './teamsUserName'
-import { TEST_USER_NAME, TEST_USER_UPN } from '../test/identities'
+import { TEST_USER_NAME, TEST_USER_UPN } from '@snowflake-agents-embed/chat-core/test/identities'
 
 function fakeJwt(claims: Record<string, unknown>): string {
   const body = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

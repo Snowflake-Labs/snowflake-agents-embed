@@ -1,0 +1,59 @@
+# CREATE SERVICE spec for servicenow-server. Used only by `deploy-spcs.sh --create`, which renders a temp copy:
+# <your-account>, SERVICENOW_AUTH_MODE and the write-back ceiling (SERVICENOW_ALLOW_WRITEBACK, SERVICENOW_WRITEBACK_KINDS,
+# SERVICENOW_ALLOW_RECORD_CONTEXT) from apps/servicenow/.env, the CONFIG schema from SECRET_SCHEMA, for keypair-service
+# SERVICENOW_ALLOW_KEYPAIR, SNOWFLAKE_USER and the SNOWFLAKE_PRIVATE_KEY secret, and for snowflake-oauth OAUTH_CLIENT_ID,
+# OAUTH_REDIRECT_URI, OAUTH_ROLE and the OAUTH_CLIENT_SECRET secret. Later deploys alter the live spec (DESCRIBE SERVICE),
+# so edit the env block there or recreate the service. Write-back is default-deny: the ceiling below is off until .env
+# turns it on, and the instance's x_<scope>.writeback_kinds and each page's settings narrow it further.
+# No credential lives in this file (secrets come from Snowflake SECRET objects).
+spec:
+  containers:
+    - name: agents-sn-app
+      image: /agents_sn_app_db/public/image_repo/agents-sn-app:latest
+      env:
+        SERVICENOW_AUTH_MODE: external-oauth
+        SNOWFLAKE_ACCOUNT: <your-account>
+        SERVICENOW_ALLOW_WRITEBACK: "false"
+        SERVICENOW_WRITEBACK_KINDS: openRecord,openList,openUrl,addWorkNote,addComment,updateField,createRecord
+        SERVICENOW_ALLOW_RECORD_CONTEXT: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_SN_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        - snowflakeSecret:
+            objectName: AGENTS_SN_APP_DB.CONFIG.SERVICENOW_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: SERVICENOW_SHARED_SECRET
+        - snowflakeSecret:
+            objectName: AGENTS_SN_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_SN_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: AGENTS_SN_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

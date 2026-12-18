@@ -1,0 +1,127 @@
+_schema-version: "3.2"
+ID: sfagents-workzone
+version: 0.1.0
+description: "Snowflake Agents for SAP Build Work Zone (Unofficial) - a shell plugin and a UI Integration Card"
+
+# deploy-btp.sh renders edge-url into a temporary extension descriptor; the value below is a placeholder.
+parameters:
+  enable-parallel-deployments: true
+  edge-url: https://edge.example
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - node sync-bridge.mjs
+
+modules:
+  - name: sfagents-plugin
+    type: html5
+    path: plugin
+    build-parameters:
+      builder: custom
+      commands:
+        - mkdir -p dist
+        - cd webapp && zip -qr ../dist/sfagentsplugin.zip .
+      supported-platforms: []
+      build-result: dist
+
+  - name: sfagents-card
+    type: html5
+    path: card
+    build-parameters:
+      builder: custom
+      commands:
+        - mkdir -p dist
+        - cd webapp && zip -qr ../dist/sfagentscard.zip .
+      supported-platforms: []
+      build-result: dist
+
+  - name: sfagents-app-content
+    type: com.sap.application.content
+    path: .
+    requires:
+      - name: sfagents-html5-host
+        parameters:
+          content-target: true
+    build-parameters:
+      build-result: resources
+      requires:
+        - name: sfagents-plugin
+          artifacts: [sfagentsplugin.zip]
+          target-path: resources/
+        - name: sfagents-card
+          artifacts: [sfagentscard.zip]
+          target-path: resources/
+
+  - name: sfagents-destination-content
+    type: com.sap.application.content
+    requires:
+      - name: sfagents-uaa
+        parameters:
+          service-key:
+            name: sfagents-uaa-key
+      - name: sfagents-html5-host
+        parameters:
+          service-key:
+            name: sfagents-html5-host-key
+      - name: sfagents-destination
+        parameters:
+          content-target: true
+    parameters:
+      content:
+        instance:
+          existing_destinations_policy: update
+          destinations:
+            # Content provider: lets Work Zone read the two apps from the HTML5 repository.
+            - Name: sfagents_html5_apps_repo
+              ServiceInstanceName: sfagents-html5-host
+              ServiceKeyName: sfagents-html5-host-key
+              sap.cloud.service: sfagents
+            - Name: sfagents_uaa
+              ServiceInstanceName: sfagents-uaa
+              ServiceKeyName: sfagents-uaa-key
+              Authentication: OAuth2UserTokenExchange
+              sap.cloud.service: sfagents
+            # The edge. The approuter forwards the signed-in user's XSUAA token to it (HTML5.ForwardAuthToken) and the
+            # edge's /session/xsuaa verifies it. Nothing else of the edge is reachable through this destination.
+            - Name: sfagents-edge
+              Description: Snowflake Agents edge (/session/xsuaa)
+              Type: HTTP
+              ProxyType: Internet
+              Authentication: NoAuthentication
+              URL: ${edge-url}
+              HTML5.ForwardAuthToken: true
+              HTML5.DynamicDestination: false
+              HTML5.Timeout: 20000
+    build-parameters:
+      no-source: true
+
+resources:
+  - name: sfagents-uaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      service-name: sfagents-uaa
+  - name: sfagents-html5-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
+      service-name: sfagents-html5-host
+  - name: sfagents-destination
+    type: org.cloudfoundry.managed-service
+    requires:
+      - name: sfagents-uaa
+    parameters:
+      service: destination
+      service-plan: lite
+      service-name: sfagents-destination
+      config:
+        HTML5Runtime_enabled: true
+        init_data:
+          instance:
+            existing_destinations_policy: update
+            destinations: []

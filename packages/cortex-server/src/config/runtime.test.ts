@@ -40,6 +40,18 @@ describe('parseCortexRuntimeConfig', () => {
     expect(cfg.agentDiscovery).toBe('dynamic')
   })
 
+  it('accepts bare FQN strings in AGENT_ALLOW_LIST', () => {
+    const cfg = parseCortexRuntimeConfig({ SNOWFLAKE_ACCOUNT: 'dev', AGENT_ALLOW_LIST: '[" DB.SCH.AG ", {"fqn":"DB.SCH.B","displayName":"B"}]' })
+    expect(cfg.agentAllowList).toEqual([{ fqn: 'DB.SCH.AG', displayName: 'DB.SCH.AG' }, { fqn: 'DB.SCH.B', displayName: 'B' }])
+    expect(cfg.agentDiscovery).toBe('static')
+  })
+
+  it('drops malformed AGENT_ALLOW_LIST entries and stays static rather than widening to dynamic', () => {
+    const cfg = parseCortexRuntimeConfig({ SNOWFLAKE_ACCOUNT: 'dev', AGENT_ALLOW_LIST: '[1, null, {"displayName":"x"}, ""]' })
+    expect(cfg.agentAllowList).toEqual([])
+    expect(cfg.agentDiscovery).toBe('static')
+  })
+
   it('defaults every feature flag to false, and reads FF_* env vars independently', () => {
     expect(parseCortexRuntimeConfig({ SNOWFLAKE_ACCOUNT: 'dev' }).featureFlags).toEqual({
       fileUpload: false, deepResearch: false, skills: false, webSearch: false, richComposer: false, nativeStreamFlags: false,
@@ -64,16 +76,16 @@ describe('parseCortexRuntimeConfig', () => {
     ).toBe('dev')
   })
 
-  it('warns when internal host mode is combined with an auth mode that forwards user tokens', () => {
+  it('warns when internal host mode is combined with a host that forwards user tokens', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const base = { SNOWFLAKE_ACCOUNT: 'dev', SNOWFLAKE_HOST_MODE: 'internal', SNOWFLAKE_HOST: 'sf.internal' }
-      parseCortexRuntimeConfig({ ...base, AUTH_MODE: 'local-pat' })
+      parseCortexRuntimeConfig(base, { forwardsUserTokens: false })
       expect(warn).not.toHaveBeenCalled()
-      parseCortexRuntimeConfig({ ...base, AUTH_MODE: 'production' })
+      parseCortexRuntimeConfig(base, { forwardsUserTokens: true })
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('395090'))
       warn.mockClear()
-      parseCortexRuntimeConfig({ SNOWFLAKE_ACCOUNT: 'dev', AUTH_MODE: 'production' })
+      parseCortexRuntimeConfig({ SNOWFLAKE_ACCOUNT: 'dev' }, { forwardsUserTokens: true })
       expect(warn).not.toHaveBeenCalled()
     } finally {
       warn.mockRestore()

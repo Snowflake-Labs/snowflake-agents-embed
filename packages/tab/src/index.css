@@ -1,6 +1,6 @@
 /* Copyright 2026 Snowflake Inc. | SPDX-License-Identifier: Apache-2.0 */
 /* Agents Embed for Teams — tab SPA styles.
- * Theme-aware via [data-teams-theme] on <html> (set in main.tsx from Teams context).
+ * Theme-aware via [data-agents-theme] on <html> (set from the Teams context; AppShell keeps it current).
  * Accent/font are intentionally pointed at the native Snowflake CoWork app's brand
  * look rather than Teams' own colors - see
  * the chat-ui-parity plan.
@@ -13,7 +13,19 @@
   --user-bubble: #e8ebfa;
 }
 
-html[data-teams-theme="dark"] {
+html[data-agents-theme="dark"] {
   --user-bubble: #3b3a6b;
   --link: #a6c4f7;
+}
+
+/* ── Tab config (configurable-tab setup page) ── */
+.tab-config {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
 }

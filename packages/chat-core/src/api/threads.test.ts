@@ -161,6 +161,20 @@ describe('searchThreads', () => {
     ])
   })
 
+  it('keeps any slug-shaped source and drops malformed ones', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        threads: [
+          { thread_id: 1, source: 'powerbi' },
+          { thread_id: 2, source: '<script>' },
+          { thread_id: 3, source: 42 },
+        ],
+      }), { status: 200 }),
+    ))
+    const result = await searchThreads('tok', 'x')
+    expect(result.map((t) => t.source)).toEqual(['powerbi', undefined, undefined])
+  })
+
   it('throws on non-ok response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('err', { status: 500 })))
     await expect(searchThreads('tok', 'test')).rejects.toThrow(/500/)

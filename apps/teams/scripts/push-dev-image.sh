@@ -16,11 +16,7 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-warn() { echo -e "${YELLOW}!  $*${NC}"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
@@ -39,21 +35,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # -c goes after the subcommand (snow sql -c demo, never snow -c demo sql).
-snow_sql() {
-  if [[ -n "$CONN" ]]; then
-    snow sql -c "$CONN" --enable-templating none "$@"
-  else
-    snow sql --enable-templating none "$@"
-  fi
-}
-
-snow_registry_login() {
-  if [[ -n "$CONN" ]]; then
-    snow spcs image-registry login -c "$CONN"
-  else
-    snow spcs image-registry login
-  fi
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/snow.sh"
 
 command -v docker >/dev/null || die "docker not found on PATH"
 command -v snow   >/dev/null || die "snow (Snowflake CLI) not found on PATH"

@@ -1,0 +1,68 @@
+# NETWORK_MODE=hybrid and privatelink. Only the "# private-only" lines differ
+# from service_spec.yml (scripts/lint-service-specs.sh checks this).
+spec:
+  containers:
+    - name: agents-tableau-app
+      image: /agents_tableau_app_db/public/na_image_repo/agents-tableau-app:latest
+      env:
+        TABLEAU_AUTH_MODE: snowflake-oauth
+        SNOWFLAKE_HOST_MODE: internal # private-only
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+      secrets:
+        - snowflakeSecret:
+            objectName: CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: CONFIG.TABLEAU_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: TABLEAU_SHARED_SECRET
+        - snowflakeSecret:
+            objectName: CONFIG.OAUTH_CLIENT_ID
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_ID
+        - snowflakeSecret:
+            objectName: CONFIG.OAUTH_CLIENT_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_PRIVATE_KEY
+        - snowflakeSecret:
+            objectName: CONFIG.OAUTH_REDIRECT_URI
+          secretKeyRef: secret_string
+          envVarName: OAUTH_REDIRECT_URI
+        - snowflakeSecret:
+            objectName: CONFIG.SNOWFLAKE_ACCOUNT_NAME
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_ACCOUNT
+        - snowflakeSecret:
+            objectName: CONFIG.ADMIN_CEILING
+          secretKeyRef: secret_string
+          envVarName: TABLEAU_ADMIN_CEILING
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true
+      corsSettings:
+        Access-Control-Allow-Origin: {{ cdn_origin }}
+        Access-Control-Allow-Methods: ["POST", "GET"]
+        Access-Control-Allow-Headers: ["Authorization", "Content-Type", "X-User-Access-Token", "X-Agents-Session"]
+capabilities: # private-only
+  securityContext: # private-only
+    enableCustomCredentials: true # private-only

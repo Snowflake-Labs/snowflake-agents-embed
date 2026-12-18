@@ -1,0 +1,145 @@
+-- Copyright 2026 Snowflake Inc.
+-- SPDX-License-Identifier: Apache-2.0
+-- Bootstrap for the standalone web-sdk SPCS service (docs/web-sdk/web-sdk-install.md).
+-- Idempotent (IF NOT EXISTS throughout) — safe to re-run.
+--
+-- Account objects only. The External OAuth integration (embedder-jwt and oidc modes) and the per-tenant roles are
+-- commented templates at the end; embedder-jwt needs the public key from dev-keygen.sh (or your own signing key).
+-- WEB_SDK_TENANTS, when used, is written by fill-secrets.sh. The service is created by SYSADMIN from service_spec.yml.
+--
+-- Run as ACCOUNTADMIN. CREATE SERVICE itself as SYSADMIN — Snowflake does not
+-- allow ACCOUNTADMIN to own a service (ingress RBAC misbehaves under that owner).
+
+CREATE DATABASE IF NOT EXISTS AGENTS_WEBSDK_APP_DB;
+CREATE SCHEMA IF NOT EXISTS AGENTS_WEBSDK_APP_DB.PUBLIC;
+CREATE SCHEMA IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG;
+CREATE IMAGE REPOSITORY IF NOT EXISTS AGENTS_WEBSDK_APP_DB.PUBLIC.IMAGE_REPO;
+CREATE COMPUTE POOL IF NOT EXISTS AGENTS_WEBSDK_APP_POOL
+  MIN_NODES = 1
+  MAX_NODES = 1
+  INSTANCE_FAMILY = CPU_X64_XS
+  AUTO_RESUME = TRUE
+  AUTO_SUSPEND_SECS = 3600;
+
+-- Egress: this account's Cortex / OAuth host forms.
+EXECUTE IMMEDIATE $$
+DECLARE
+  hyphen_host STRING;
+  underscore_host STRING;
+  locator_host STRING;
+  region STRING;
+  cloud STRING;
+  region_id STRING;
+BEGIN
+  hyphen_host := LOWER(CURRENT_ORGANIZATION_NAME()) || '-' || REPLACE(LOWER(CURRENT_ACCOUNT_NAME()), '_', '-') || '.snowflakecomputing.com:443';
+  underscore_host := LOWER(CURRENT_ORGANIZATION_NAME()) || '-' || LOWER(CURRENT_ACCOUNT_NAME()) || '.snowflakecomputing.com:443';
+  region := CURRENT_REGION();
+  cloud := LOWER(SPLIT_PART(region, '_', 1));
+  region_id := REPLACE(LOWER(SUBSTR(region, LENGTH(cloud) + 2)), '_', '-');
+  locator_host := LOWER(CURRENT_ACCOUNT()) || '.' || region_id || '.' || cloud || '.snowflakecomputing.com:443';
+  EXECUTE IMMEDIATE 'CREATE OR REPLACE NETWORK RULE AGENTS_WEBSDK_APP_DB.PUBLIC.SF_EGRESS MODE = EGRESS TYPE = HOST_PORT ' ||
+    'VALUE_LIST = (''' || hyphen_host || ''', ''' || underscore_host || ''', ''' || locator_host || ''')';
+  RETURN 'created network rule including ' || hyphen_host;
+END;
+$$;
+
+CREATE EXTERNAL ACCESS INTEGRATION IF NOT EXISTS AGENTS_WEBSDK_EAI
+  ALLOWED_NETWORK_RULES = (AGENTS_WEBSDK_APP_DB.PUBLIC.SF_EGRESS)
+  ENABLED = TRUE;
+
+GRANT OWNERSHIP ON INTEGRATION AGENTS_WEBSDK_EAI TO ROLE ACCOUNTADMIN REVOKE CURRENT GRANTS;
+
+ALTER EXTERNAL ACCESS INTEGRATION AGENTS_WEBSDK_EAI
+  SET ALLOWED_NETWORK_RULES = (AGENTS_WEBSDK_APP_DB.PUBLIC.SF_EGRESS)
+      ENABLED = TRUE;
+
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.WEB_SDK_SHARED_SECRET
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_PAT
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.AGENT_ALLOW_LIST
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.ALLOWED_ORIGINS
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+CREATE SECRET IF NOT EXISTS AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME
+  TYPE = GENERIC_STRING SECRET_STRING = '';
+
+EXECUTE IMMEDIATE $$
+DECLARE
+  account_name STRING;
+BEGIN
+  account_name := LOWER(CURRENT_ORGANIZATION_NAME()) || '-' || REPLACE(LOWER(CURRENT_ACCOUNT_NAME()), '_', '-');
+  EXECUTE IMMEDIATE 'ALTER SECRET AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME SET SECRET_STRING = ''' || account_name || '''';
+  RETURN 'SNOWFLAKE_ACCOUNT_NAME=' || account_name;
+END;
+$$;
+
+CREATE ROLE IF NOT EXISTS AGENTS_WEBSDK_USER;
+GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE AGENTS_WEBSDK_USER;
+GRANT USAGE ON DATABASE AGENTS_WEBSDK_APP_DB TO ROLE AGENTS_WEBSDK_USER;
+GRANT USAGE ON SCHEMA AGENTS_WEBSDK_APP_DB.PUBLIC TO ROLE AGENTS_WEBSDK_USER;
+GRANT USAGE ON SCHEMA AGENTS_WEBSDK_APP_DB.CONFIG TO ROLE AGENTS_WEBSDK_USER;
+
+CREATE USER IF NOT EXISTS AGENTS_WEBSDK_SVC
+  TYPE = SERVICE
+  DEFAULT_ROLE = AGENTS_WEBSDK_USER
+  COMMENT = 'Dedicated service identity for the web-sdk edge SPCS_PAT';
+GRANT ROLE AGENTS_WEBSDK_USER TO USER AGENTS_WEBSDK_SVC;
+
+GRANT USAGE ON DATABASE AGENTS_WEBSDK_APP_DB TO ROLE SYSADMIN;
+GRANT USAGE ON SCHEMA AGENTS_WEBSDK_APP_DB.PUBLIC TO ROLE SYSADMIN;
+GRANT USAGE ON SCHEMA AGENTS_WEBSDK_APP_DB.CONFIG TO ROLE SYSADMIN;
+GRANT READ ON IMAGE REPOSITORY AGENTS_WEBSDK_APP_DB.PUBLIC.IMAGE_REPO TO ROLE SYSADMIN;
+GRANT USAGE, MONITOR, OPERATE ON COMPUTE POOL AGENTS_WEBSDK_APP_POOL TO ROLE SYSADMIN;
+GRANT USAGE ON INTEGRATION AGENTS_WEBSDK_EAI TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.WEB_SDK_SHARED_SECRET TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_PAT TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.DEFAULT_AGENT_FQN TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.AGENT_ALLOW_LIST TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.ALLOWED_ORIGINS TO ROLE SYSADMIN;
+GRANT READ ON SECRET AGENTS_WEBSDK_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME TO ROLE SYSADMIN;
+GRANT BIND SERVICE ENDPOINT ON ACCOUNT TO ROLE SYSADMIN;
+GRANT CREATE SERVICE ON SCHEMA AGENTS_WEBSDK_APP_DB.PUBLIC TO ROLE SYSADMIN;
+
+-- embedder-jwt mode: trust JWTs signed by the embedder's backend. Replace the <placeholders>: the public key is
+-- WEB_SDK_JWT_PUBLIC_KEY without the BEGIN/END lines (dev-keygen.sh prints this block filled in); the issuer is
+-- WEB_SDK_JWT_ISSUER. The edge forwards the same token to Snowflake, so WEB_SDK_JWT_AUDIENCE must be in the
+-- audience list. Tokens carry sub=<Snowflake LOGIN_NAME> and scp=session:role:<role>.
+-- Per-user network policies must stay restricted; do not widen them to make this work.
+-- The embedder's signing key can assert any user and tenant: treat it as an admin secret.
+--
+-- USE ROLE ACCOUNTADMIN;
+-- CREATE SECURITY INTEGRATION IF NOT EXISTS AGENTS_WEBSDK_EXTOAUTH
+--   TYPE = EXTERNAL_OAUTH
+--   ENABLED = TRUE
+--   EXTERNAL_OAUTH_TYPE = CUSTOM
+--   EXTERNAL_OAUTH_ISSUER = '<https://portal.example.com>'
+--   EXTERNAL_OAUTH_RSA_PUBLIC_KEY = '<MIIBIjANBgkq...>'
+--   EXTERNAL_OAUTH_AUDIENCE_LIST = ('<WEB_SDK_JWT_AUDIENCE>')
+--   EXTERNAL_OAUTH_TOKEN_USER_MAPPING_CLAIM = 'sub'
+--   EXTERNAL_OAUTH_SNOWFLAKE_USER_MAPPING_ATTRIBUTE = 'LOGIN_NAME'
+--   EXTERNAL_OAUTH_SCOPE_MAPPING_ATTRIBUTE = 'scp'
+--   EXTERNAL_OAUTH_ANY_ROLE_MODE = 'DISABLE';
+--
+-- oidc mode: create the integration for your IdP instead (EXTERNAL_OAUTH_TYPE = AZURE | OKTA | CUSTOM with
+-- EXTERNAL_OAUTH_JWS_KEYS_URL = '<issuer jwks_uri>'); audience = WEB_SDK_OIDC_AUDIENCE. See docs/web-sdk/web-sdk-install.md.
+--
+-- GRANT ROLE AGENTS_WEBSDK_USER TO USER <test_user>;
+-- Also grant AGENTS_WEBSDK_USER USAGE on the agent, its semantic views/warehouse and any MCP connectors it uses
+-- (a missing grant shows as a TOOL_NOT_ACCESSIBLE warning in the chat).
+-- The SPCS container reaches Snowflake from its NAT egress range (check it with the service's egress IP). Every mapped
+-- user's network policy must allow it. Use set-svc-network-policy.sh --nat-cidr <cidr> --apply for a dedicated test user;
+-- never widen a real person's policy.
+
+-- Multi-tenant (WEB_SDK_TENANTS) only: one role per tenant, granted only that tenant's agents. Tokens for tenant
+-- acme must carry tenant=acme and scp=session:role:ACME_R; the server narrows the agent list to the tenant's.
+--
+-- CREATE ROLE IF NOT EXISTS ACME_R;
+-- GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE ACME_R;
+-- GRANT USAGE ON DATABASE <ACME_DB> TO ROLE ACME_R;
+-- GRANT USAGE ON SCHEMA <ACME_DB>.<AGENTS> TO ROLE ACME_R;
+-- GRANT USAGE ON AGENT <ACME_DB>.<AGENTS>.<AGENT> TO ROLE ACME_R;
+-- GRANT USAGE ON WAREHOUSE <WH> TO ROLE ACME_R;   -- plus the agent's semantic views and tools
+-- GRANT ROLE ACME_R TO USER <acme_user>;

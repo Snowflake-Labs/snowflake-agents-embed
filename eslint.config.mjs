@@ -29,15 +29,24 @@ export default [
     },
   },
   {
-    files: ['packages/{server,tab,teams-edge,chat-core,cortex-server}/src/**/*.{ts,tsx}'],
+    files: ['packages/{server,tab,teams-edge,chat-core,cortex-server,edge-core,tableau,tableau-server,tableau-edge,slack,slack-server,slack-edge,servicenow,servicenow-server,servicenow-edge}/src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/test-setup.ts', '**/test/**'],
     languageOptions: {
       parserOptions: {
         project: [
-          'packages/{server,tab,chat-core,cortex-server}/tsconfig.json',
+          'packages/{server,tab,chat-core,cortex-server,edge-core,tableau,tableau-server,slack,slack-server,servicenow,servicenow-server}/tsconfig.json',
           'packages/teams-edge/tsconfig.json',
           'packages/teams-edge/tsconfig.node.json',
           'packages/teams-edge/tsconfig.workers.json',
+          'packages/tableau-edge/tsconfig.json',
+          'packages/tableau-edge/tsconfig.node.json',
+          'packages/tableau-edge/tsconfig.workers.json',
+          'packages/slack-edge/tsconfig.json',
+          'packages/slack-edge/tsconfig.node.json',
+          'packages/slack-edge/tsconfig.workers.json',
+          'packages/servicenow-edge/tsconfig.json',
+          'packages/servicenow-edge/tsconfig.node.json',
+          'packages/servicenow-edge/tsconfig.workers.json',
         ],
         tsconfigRootDir: import.meta.dirname,
       },

@@ -1,0 +1,6 @@
+{
+  "name": "snowflake-agents-jira-forge",
+  "private": true,
+  "description": "Forge app shell for Snowflake Agents for Jira (Unofficial). No functions: the UI is packages/jira, the backend is the edge. Not an npm workspace.",
+  "license": "Apache-2.0"
+}

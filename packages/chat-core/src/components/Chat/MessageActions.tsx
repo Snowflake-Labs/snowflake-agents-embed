@@ -34,7 +34,7 @@ interface Props {
   chartSpec?: unknown
   onRegenerate?: () => void
   onFeedback?: (positive: boolean) => void
-  ShareButton: ComponentType<ShareButtonSlotProps>
+  ShareButton?: ComponentType<ShareButtonSlotProps>
 }
 
 export function MessageActions({
@@ -76,16 +76,18 @@ export function MessageActions({
       >
         {copied ? '✓ Copied' : 'Copy'}
       </button>
-      <ShareButton
-        answer={turn.text}
-        question={question}
-        title={title}
-        threadId={threadId}
-        messageId={messageId}
-        sql={sql}
-        chartSpec={chartSpec}
-        interrupted={turn.interrupted}
-      />
+      {ShareButton && (
+        <ShareButton
+          answer={turn.text}
+          question={question}
+          title={title}
+          threadId={threadId}
+          messageId={messageId}
+          sql={sql}
+          chartSpec={chartSpec}
+          interrupted={turn.interrupted}
+        />
+      )}
       {onRegenerate && (
         <button className="action-btn" onClick={onRegenerate} title="Regenerate response">
           Regenerate

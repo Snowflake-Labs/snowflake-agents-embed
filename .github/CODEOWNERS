@@ -1,6 +1,6 @@
 # Owners must have write access to the repository, otherwise GitHub silently ignores them.
 # Check the CODEOWNERS errors view after changing this file.
-*                       @sfc-gh-aross
-/packages/teams-edge/   @sfc-gh-aross
-/apps/teams/scripts/    @sfc-gh-aross
-/.github/               @sfc-gh-aross
+*                       @Snowflake-Labs/snowflake-agents-embed-maintainers @sfc-gh-aross @sfc-gh-zzahid
+/packages/teams-edge/   @Snowflake-Labs/snowflake-agents-embed-maintainers @sfc-gh-aross @sfc-gh-zzahid
+/apps/teams/scripts/    @Snowflake-Labs/snowflake-agents-embed-maintainers @sfc-gh-aross @sfc-gh-zzahid
+/.github/               @Snowflake-Labs/snowflake-agents-embed-maintainers @sfc-gh-aross @sfc-gh-zzahid

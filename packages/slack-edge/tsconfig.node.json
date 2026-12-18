@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/env.ts", "src/signature.ts", "src/idp.ts", "src/session.ts", "src/pages.ts", "src/link.ts", "src/proxy.ts", "src/node"]
+}

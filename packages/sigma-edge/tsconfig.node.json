@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/proxy.ts", "src/csp.ts", "src/node"]
+}

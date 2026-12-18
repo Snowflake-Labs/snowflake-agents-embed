@@ -24,13 +24,11 @@
 }
 /* Contrast theme sets --bg/--surface to #000 and relies on --border for every edge:
    a pure-shadow white card is invisible there. */
-html[data-agents-theme="contrast"] .composer-card,
-html[data-teams-theme="contrast"] .composer-card {
+html[data-agents-theme="contrast"] .composer-card {
   border: 1px solid var(--border);
   box-shadow: none;
 }
-html[data-agents-theme="contrast"] .composer-card:focus-within,
-html[data-teams-theme="contrast"] .composer-card:focus-within {
+html[data-agents-theme="contrast"] .composer-card:focus-within {
   border-color: var(--accent);
   box-shadow: none;
 }

@@ -37,8 +37,7 @@
   --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
 }
 
-html[data-agents-theme="dark"],
-html[data-teams-theme="dark"] {
+html[data-agents-theme="dark"] {
   --bg: #1f1f1f;
   --surface: #2d2d2d;
   --surface-alt: #292929;
@@ -61,8 +60,7 @@ html[data-teams-theme="dark"] {
   --link: #90c2f7;
 }
 
-html[data-agents-theme="contrast"],
-html[data-teams-theme="contrast"] {
+html[data-agents-theme="contrast"] {
   --bg: #000000;
   --surface: #000000;
   --surface-alt: #0f0f0f;

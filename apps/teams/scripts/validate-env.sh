@@ -10,7 +10,7 @@
 
 set -uo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 ERRORS=0; WARNINGS=0
 ok()   { echo -e "  ${GREEN}ok${NC}    $*"; }
 warn() { echo -e "  ${YELLOW}warn${NC}  $*"; WARNINGS=$((WARNINGS+1)); }
@@ -18,8 +18,8 @@ fail() { echo -e "  ${RED}FAIL${NC}  $*"; ERRORS=$((ERRORS+1)); }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 ENV_FILE="${REPO_ROOT}/apps/teams/.env"
-# shellcheck source=lib/env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
+# shellcheck source=../../../scripts/lib/env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
 
 LIVE=0; CONN=""
 while [[ $# -gt 0 ]]; do
@@ -49,9 +49,11 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 perm="$(stat -f '%Lp' "$ENV_FILE" 2>/dev/null || stat -c '%a' "$ENV_FILE" 2>/dev/null || echo 600)"
 [[ "$perm" == 600 || "$perm" == 400 ]] && ok "apps/teams/.env permissions $perm" || warn "apps/teams/.env is mode $perm; run chmod 600"
-# Any other env file in the repo (tab local, root, test) should also be owner-only.
+# Any other untracked env file in the repo (tab local, root, test) should also be owner-only. Tracked ones
+# (packages/tab/.env.production) are public by design and keep the checkout's mode.
 while IFS= read -r -d '' f; do
   [[ "$f" == "$ENV_FILE" ]] && continue
+  git -C "$REPO_ROOT" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && continue
   p="$(stat -f '%Lp' "$f" 2>/dev/null || stat -c '%a' "$f" 2>/dev/null || echo 600)"
   rel="${f#"$REPO_ROOT"/}"
   [[ "$p" == 600 || "$p" == 400 ]] && ok "$rel permissions $p" || warn "$rel is mode $p; run chmod 600"
@@ -89,7 +91,7 @@ case "$MODE" in
 esac
 if [[ -n "$INGRESS" && ( "$INGRESS" == *://* || "$INGRESS" == */* ) ]]; then fail "SPCS_INGRESS_HOST must be a bare host"; fi
 if (( LIVE )) && [[ -n "$INGRESS" ]]; then
-  SNOW=(snow); [[ -n "$CONN" ]] && SNOW=(snow -c "$CONN")
+  SNOW=(snow); [[ -n "$CONN" ]] && export SNOWFLAKE_DEFAULT_CONNECTION_NAME="$CONN"  # snow 3.x rejects -c before the subcommand
   LIVE_HOSTS="$("${SNOW[@]}" sql --silent --format json -q "SHOW ENDPOINTS IN SERVICE AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS" 2>/dev/null \
     | python3 -c "import sys,json;print(' '.join(r.get('ingress_url') or '' for r in json.load(sys.stdin)))" 2>/dev/null || true)"
   if [[ -z "$LIVE_HOSTS" ]]; then warn "could not read SHOW ENDPOINTS (service missing or snow not logged in)"
@@ -120,7 +122,7 @@ done
 [[ -n "$ES" && "$ES" == "$BL" ]] && fail "EDGE_SESSION_SECRET and BOT_LINK_SECRET must differ"
 
 echo "Legacy keys"
-LEGACY="$({ grep -ioE '^[[:space:]]*(SALESFORCE|TABLEAU|SIGMA|POWERBI|PBI)_[A-Z0-9_]*' "$ENV_FILE" || true; } | tr -d ' \t' | sort -u | tr '\n' ' ')"
+LEGACY="$({ grep -ioE '^[[:space:]]*(SALESFORCE|TABLEAU|SIGMA|POWERBI|PBI|SERVICENOW)_[A-Z0-9_]*' "$ENV_FILE" || true; } | tr -d ' \t' | sort -u | tr '\n' ' ')"
 [[ -z "$LEGACY" ]] && ok "none" || warn "non-Teams keys present (unused on main): ${LEGACY}"
 
 echo; echo "$ERRORS error(s), $WARNINGS warning(s)"

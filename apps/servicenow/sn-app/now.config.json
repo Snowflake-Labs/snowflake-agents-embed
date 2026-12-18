@@ -1,0 +1,6 @@
+{
+    "scope": "x_sfagents",
+    "scopeId": "b8e849a952f243eaae9bdfff5fa7adb5",
+    "name": "Snowflake Agents (Unofficial)",
+    "tsconfigPath": "./src/server/tsconfig.json"
+}

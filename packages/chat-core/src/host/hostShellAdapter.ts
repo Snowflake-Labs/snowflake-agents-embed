@@ -47,5 +47,6 @@ export interface HostShellAdapter {
   /** Thread list is scoped to the signed-in user's own Snowflake identity (not a shared service
    * credential), so threads with no local agent mapping are safe to show. Default false. */
   perUserHistory?: boolean
-  ShareButton: ComponentType<ShareButtonSlotProps>
+  /** Optional: a host-specific share action next to Copy. Omitted = no share button. */
+  ShareButton?: ComponentType<ShareButtonSlotProps>
 }

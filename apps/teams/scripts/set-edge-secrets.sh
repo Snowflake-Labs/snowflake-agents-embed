@@ -30,17 +30,14 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 warn() { echo -e "${YELLOW}!  $*${NC}" >&2; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/preflight.sh"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 [[ -f "$ENV_FILE" ]] || die "no apps/teams/.env found"
 
 CREATE_WORKER=0
@@ -53,16 +50,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-envval() {
-  local raw
-  raw="$({ grep -iE "^[[:space:]]*$1[[:space:]]*=" "$ENV_FILE" || true; } \
-    | head -1 | sed 's/^[^=]*=[[:space:]]*//' | tr -d '\r' | sed 's/[[:space:]]*$//')"
-  raw="${raw#\"}"
-  raw="${raw%\"}"
-  raw="${raw#\'}"
-  raw="${raw%\'}"
-  printf '%s' "$raw"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
 
 require() {
   local name="$1" value="$2"

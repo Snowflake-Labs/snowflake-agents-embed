@@ -33,6 +33,16 @@ describe('ThinkingSteps', () => {
     expect(screen.queryByText('Executing SQL')).toBeNull()
   })
 
+  it('exposes the step tool type for e2e assertions', () => {
+    render(
+      <ThinkingSteps
+        steps={[{ id: 's1', toolType: 'server_skill', status: 'done', label: 'Running skill...' }]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button'))
+    expect(document.querySelector('li.step[data-tool-type="server_skill"]')).not.toBeNull()
+  })
+
   it('never shows a raw query id as the step text', () => {
     render(
       <ThinkingSteps

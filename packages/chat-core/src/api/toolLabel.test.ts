@@ -1,7 +1,15 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect } from 'vitest'
-import { toolLabel } from './toolLabel'
+import { toolLabel, stepLabel } from './toolLabel'
+
+describe('stepLabel', () => {
+  it('names code-sandbox steps instead of falling back to "Running bash"', () => {
+    expect(stepLabel('bash', 'done')).toBe('Ran code')
+    expect(stepLabel('bash', 'running')).toBe('Running code')
+    expect(stepLabel('read', 'done')).toBe('Read a file')
+  })
+})
 
 describe('toolLabel', () => {
   it('returns the mapped label for a known tool type', () => {
