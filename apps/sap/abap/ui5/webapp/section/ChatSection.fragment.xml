@@ -1,0 +1,4 @@
+<core:FragmentDefinition xmlns:core="sap.ui.core" xmlns:sfa="zsfagents.ui.section">
+	<!-- Custom section body for a Fiori elements V4 object page: bind `key` to the object's key property. -->
+	<sfa:ChatSection semanticObject="SalesOrder" key="{SalesOrder}" />
+</core:FragmentDefinition>

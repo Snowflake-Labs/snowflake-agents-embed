@@ -5,7 +5,7 @@
 --
 -- This is NOT the Native App setup.sql — no APPLICATION ROLE, no AGENTS_TEAMS_APP,
 -- no manifest.yml. Account objects only. CREATE SERVICE is
--- apps/teams/scripts/create-dev-service.sql (SYSADMIN). deploy-spcs.sh later
+-- apps/teams/scripts/create-dev-service.sql (SYSADMIN, run by deploy-spcs.sh --create). deploy-spcs.sh later
 -- rolls AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS. Image path is IMAGE_REPO, not
 -- NA_IMAGE_REPO (that repo is Path B / native-app-release.sh only).
 --
@@ -17,12 +17,11 @@
 -- Operator order (see docs/teams/teams-install.md Path A):
 --   1. This file through the ACCOUNTADMIN section
 --   2. Create the Entra apps (wizard tabs 1-6) and fill apps/teams/.env
---   3. bash apps/teams/scripts/fill-dev-secrets.sh
---      snow sql --silent --enable-templating none -f temp/alter-teams-secrets.sql
---   4. bash apps/teams/scripts/push-dev-image.sh
---   5. snow sql -f apps/teams/scripts/create-dev-service.sql (replace TAB_BASE_HOST)
---   6. bash apps/teams/scripts/deploy-spcs.sh
---   7. bash apps/teams/scripts/deploy-tab.sh
+--   3. bash apps/teams/scripts/fill-dev-secrets.sh   (applies the secrets itself)
+--   4. bash apps/teams/scripts/mint-svc-pat.sh --apply
+--   5. bash apps/teams/scripts/deploy-spcs.sh --create   (push, create-dev-service.sql, SPCS_BASE)
+--   6. bash apps/teams/scripts/set-svc-network-policy.sh [--nat-cidr <pool NAT /24>] --apply
+--   7. bash apps/teams/scripts/set-edge-secrets.sh, then deploy-tab.sh --create
 --
 -- Private connectivity (optional, NETWORK_MODE=hybrid|privatelink in .env): see
 -- docs/teams/teams-private-connectivity.md. Before step 5, apply the
@@ -130,9 +129,12 @@ CREATE SECURITY INTEGRATION IF NOT EXISTS CORTEX_TEAMS_OAUTH
   EXTERNAL_OAUTH_AUDIENCE_LIST = ('api://PLACEHOLDER', 'PLACEHOLDER')
   EXTERNAL_OAUTH_TOKEN_USER_MAPPING_CLAIM = ('upn')
   EXTERNAL_OAUTH_SNOWFLAKE_USER_MAPPING_ATTRIBUTE = 'login_name'
-  -- Dev default. For a pinned role use scope session:role:<ROLE> and 'DISABLE' (fill-dev-secrets.sh
-  -- does this when SNOWFLAKE_OAUTH_ROLE is set).
-  EXTERNAL_OAUTH_ANY_ROLE_MODE = 'ENABLE';
+  -- Role-any because the Entra Snowflake app exposes session:role-any by default. Admin roles are
+  -- blocked either way. Preferred: pin AGENTS_TEAMS_USER with SNOWFLAKE_OAUTH_ROLE in apps/teams/.env
+  -- (the Entra app must expose session:role:agents_teams_user); fill-dev-secrets.sh then sets
+  -- EXTERNAL_OAUTH_ALLOWED_ROLES_LIST to that role and 'DISABLE'.
+  EXTERNAL_OAUTH_ANY_ROLE_MODE = 'ENABLE'
+  EXTERNAL_OAUTH_BLOCKED_ROLES_LIST = ('ACCOUNTADMIN', 'ORGADMIN', 'SECURITYADMIN', 'SYSADMIN');
 
 CREATE ROLE IF NOT EXISTS AGENTS_TEAMS_USER;
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE AGENTS_TEAMS_USER;
@@ -153,18 +155,6 @@ GRANT USAGE ON SCHEMA AGENTS_TEAMS_APP_DB.CONFIG TO ROLE SYSADMIN;
 GRANT READ ON IMAGE REPOSITORY AGENTS_TEAMS_APP_DB.PUBLIC.IMAGE_REPO TO ROLE SYSADMIN;
 GRANT USAGE, MONITOR, OPERATE ON COMPUTE POOL AGENTS_TEAMS_APP_POOL TO ROLE SYSADMIN;
 GRANT USAGE ON INTEGRATION AGENTS_TEAMS_EAI TO ROLE SYSADMIN;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.BOT_APP_ID TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.BOT_APP_SECRET TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.OBO_CLIENT_ID TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.OBO_CLIENT_SECRET TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.DEFAULT_AGENT_FQN TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.TEAMS_APP_ID TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.AGENT_ALLOW_LIST TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.AZURE_TENANT_ID TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.SNOWFLAKE_SCOPE TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.APPS_API_HOST TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.ALLOWED_ORIGINS TO ROLE AGENTS_TEAMS_USER;
-GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME TO ROLE AGENTS_TEAMS_USER;
 -- SYSADMIN creates the service, and CREATE SERVICE fails with "Secret ... does not exist or not
 -- authorized" unless the creating role can READ every secret the spec references.
 GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.BOT_APP_ID TO ROLE SYSADMIN;
@@ -182,7 +172,8 @@ GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME TO ROLE S
 GRANT BIND SERVICE ENDPOINT ON ACCOUNT TO ROLE SYSADMIN;
 GRANT CREATE SERVICE ON SCHEMA AGENTS_TEAMS_APP_DB.PUBLIC TO ROLE SYSADMIN;
 
--- Mint a PAT for the edge SPCS_PAT (printed once). Skip if the user already has one.
+-- Mint the edge SPCS_PAT with bash apps/teams/scripts/mint-svc-pat.sh --apply (writes .env, never
+-- prints it). The equivalent SQL, for reference:
 -- ROLE_RESTRICTION is mandatory: without it the PAT carries every role the service user has,
 -- and anyone who can reach the edge proxy acts as that user. Keep it set to a role that can
 -- only use the ingress endpoint.

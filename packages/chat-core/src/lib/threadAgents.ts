@@ -1,12 +1,14 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
+import { hostStorage } from '../host/storage.js'
+
 const KEY = 'agents_thread_agents'
 
 function read(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} }
+  try { return JSON.parse(hostStorage('local').getItem(KEY) ?? '{}') } catch { return {} }
 }
 function write(map: Record<string, string>) {
-  localStorage.setItem(KEY, JSON.stringify(map))
+  hostStorage('local').setItem(KEY, JSON.stringify(map))
 }
 
 export function getThreadAgent(threadId: number): string | undefined {

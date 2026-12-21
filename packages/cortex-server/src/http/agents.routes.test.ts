@@ -58,6 +58,18 @@ describe('GET /api/agents', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("returns the credential's own allow-list instead of discovering", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const tenant = [{ fqn: 'DB.SCH.TENANT', displayName: 'Tenant Agent' }]
+    const deps = depsWith(async () => ({ ...OAUTH, agentAllowList: tenant }), { agentDiscovery: 'dynamic' })
+    const app = new Hono()
+    registerAgentsRoutes(app, deps)
+    const res = await app.request('/api/agents')
+    expect(await res.json()).toEqual(tenant)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('discovers agents via SHOW AGENTS in dynamic mode', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(showAgentsResult([
       ['SALES_AGENT', 'DB', 'SCH', ''],

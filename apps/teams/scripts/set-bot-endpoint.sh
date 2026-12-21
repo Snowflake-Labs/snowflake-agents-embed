@@ -12,14 +12,11 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 [[ -f "$ENV_FILE" ]] || die "no apps/teams/.env found"
 
 while [[ $# -gt 0 ]]; do
@@ -31,16 +28,7 @@ done
 
 # Read a key from .env. The `|| true` is load-bearing: under `set -e` a grep that
 # matches nothing exits 1, which fails the assignment and kills the script.
-envval() {
-  local raw
-  raw="$({ grep -iE "^[[:space:]]*$1[[:space:]]*=" "$ENV_FILE" || true; } \
-    | head -1 | sed 's/^[^=]*=[[:space:]]*//' | tr -d '\r' | sed 's/[[:space:]]*$//')"
-  raw="${raw#\"}"
-  raw="${raw%\"}"
-  raw="${raw#\'}"
-  raw="${raw%\'}"
-  printf '%s' "$raw"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
 
 TAB_BASE_HOST="${TAB_BASE_HOST:-$(envval TAB_BASE_HOST)}"
 AZURE_TENANT_ID="${AZURE_TENANT_ID:-$(envval AZURE_TENANT_ID)}"

@@ -1,0 +1,29 @@
+{
+  "name": "agents-embed-sigma-edge",
+  "main": "src/workers/index.ts",
+  "compatibility_date": "2025-07-01",
+  "preview_urls": false,
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../sigma/dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "env": {
+    "privatelink": {
+      "name": "agents-embed-sigma-edge",
+      "preview_urls": false,
+      "assets": {
+        "directory": "../sigma/dist",
+        "binding": "ASSETS",
+        "html_handling": "none",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": true
+      },
+      "vars": { "SPCS_UPSTREAM": "vpc" },
+      "vpc_services": [{ "binding": "SPCS_VPC", "service_id": "REPLACE_WITH_VPC_SERVICE_ID", "remote": true }]
+    }
+  }
+}

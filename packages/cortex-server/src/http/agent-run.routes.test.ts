@@ -98,6 +98,21 @@ describe('POST /api/agent/run', () => {
       body: JSON.stringify({ agentFqn: 'DB.SCH.EVIL', messages: [] }),
     })
     expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'Agent not allowed: DB.SCH.EVIL', code: 'agent_forbidden' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("refuses an agent outside the credential's allow-list even in dynamic mode", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const tenant = { ...OAUTH, agentAllowList: [{ fqn: 'DB.SCH.TENANT', displayName: 'Tenant' }] }
+    const app = makeApp(depsWith(async () => tenant, { agentDiscovery: 'dynamic' }))
+    const res = await app.request('/api/agent/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentFqn: 'DB.SCH.AG', messages: [] }),
+    })
+    expect(res.status).toBe(403)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

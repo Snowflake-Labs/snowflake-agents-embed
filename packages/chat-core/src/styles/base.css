@@ -16,8 +16,7 @@
   border: 2px solid transparent;
 }
 /* A 25%-opacity black thumb is invisible on the contrast theme's #000 background. */
-html[data-agents-theme="contrast"] *::-webkit-scrollbar-thumb,
-html[data-teams-theme="contrast"] *::-webkit-scrollbar-thumb {
+html[data-agents-theme="contrast"] *::-webkit-scrollbar-thumb {
   background: var(--border);
 }
 
@@ -27,8 +26,7 @@ html[data-teams-theme="contrast"] *::-webkit-scrollbar-thumb {
   border-radius: 16px;
   box-shadow: 0 0 0 1px rgba(25, 30, 36, 0.08), 0 8px 20px 0 rgba(25, 30, 36, 0.16);
 }
-html[data-agents-theme="contrast"] .popover-surface,
-html[data-teams-theme="contrast"] .popover-surface {
+html[data-agents-theme="contrast"] .popover-surface {
   border: 1px solid var(--border);
   box-shadow: none;
 }

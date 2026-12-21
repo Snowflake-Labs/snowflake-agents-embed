@@ -1,0 +1,15 @@
+{
+  "welcomeFile": "/index.html",
+  "authenticationMethod": "route",
+  "routes": [
+    {
+      "source": "^/edge/session/xsuaa$",
+      "target": "/session/xsuaa",
+      "destination": "sfagents-edge",
+      "authenticationType": "xsuaa",
+      "csrfProtection": false,
+      "httpMethods": ["POST"]
+    },
+    { "source": "^(.*)$", "target": "$1", "service": "html5-apps-repo-rt", "authenticationType": "xsuaa" }
+  ]
+}

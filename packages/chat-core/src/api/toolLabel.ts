@@ -46,6 +46,10 @@ const STEP_LABELS: Record<string, { running: string; done: string }> = {
   system_agentic_semantic_context: { running: 'Reviewing context', done: 'Reviewed context' },
   data_to_chart: { running: 'Creating chart', done: 'Created chart' },
   server_skill: { running: 'Loading skill', done: 'Loaded skill' },
+  // The code sandbox streams its tools as bash/read, not code_execution.
+  code_execution: { running: 'Running code', done: 'Ran code' },
+  bash: { running: 'Running code', done: 'Ran code' },
+  read: { running: 'Reading a file', done: 'Read a file' },
   schedule_snowflake_task: { running: 'Scheduling a task', done: 'Scheduled a task' },
 }
 

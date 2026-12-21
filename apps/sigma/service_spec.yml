@@ -1,0 +1,120 @@
+# Path A service spec for AGENTS_SIGMA_APP_DB.PUBLIC.AGENTS_SIGMA. Do not apply it by hand:
+# `deploy-spcs.sh --create` (first install) and `deploy-spcs.sh --respec` (an existing service) render it from
+# apps/sigma/.env. The renderer:
+#   - keeps a line tagged `# modes: …` only for those SIGMA_AUTH_MODE values (untagged lines are always kept),
+#     and a line tagged `if-set: KEY|KEY` only when one of those .env keys has a value (fill-dev-secrets.sh
+#     creates a secret only then); a tag on a `- snowflakeSecret:` line covers the whole mount;
+#   - fills "<env:KEY|default>" from .env, the CORS origins from ALLOWED_ORIGIN (default https://app.sigmacomputing.com),
+#     the secrets schema and the image digest;
+#   - refuses local-pat (loopback only), and pat unless .env sets ALLOW_INSECURE_AUTH_MODE=1.
+# Plain `deploy-spcs.sh` only swaps the digest in the live spec. The Native App spec is native-app/services/.
+spec:
+  containers:
+    - name: agents-sigma-app
+      image: /agents_sigma_app_db/public/image_repo/agents-sigma-app:latest
+      env:
+        SIGMA_AUTH_MODE: "<env:SIGMA_AUTH_MODE>"
+        SNOWFLAKE_HOST_MODE: account
+        ARTIFACTS_INTEGRATION_ENABLED: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+        # Admin ceiling (section 6 of the install guide), from .env.
+        SIGMA_ALLOW_WRITEBACK: "<env:SIGMA_ALLOW_WRITEBACK|false>"
+        SIGMA_WRITEBACK_KINDS: "<env:SIGMA_WRITEBACK_KINDS|setControl,clearControl>"
+        SIGMA_ALLOW_SUMMARY_DATA: "<env:SIGMA_ALLOW_SUMMARY_DATA>"  # if-set: SIGMA_ALLOW_SUMMARY_DATA
+        SIGMA_MAX_SUMMARY_ROWS: "<env:SIGMA_MAX_SUMMARY_ROWS>"  # if-set: SIGMA_MAX_SUMMARY_ROWS
+        # Fixed session role (scope session:role:<ROLE>); empty requests session:role-any.
+        OAUTH_ROLE: "<env:OAUTH_ROLE|>"  # modes: snowflake-oauth
+        EXTERNAL_OAUTH_SCOPE: "<env:EXTERNAL_OAUTH_SCOPE>"  # modes: external-oauth; if-set: EXTERNAL_OAUTH_SCOPE
+        SIGMA_ALLOW_KEYPAIR: "1"  # modes: keypair-service
+        SNOWFLAKE_USER: "<env:SNOWFLAKE_USER>"  # modes: keypair-service
+        ALLOW_INSECURE_AUTH_MODE: "1"  # modes: pat
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SNOWFLAKE_ACCOUNT_NAME
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_ACCOUNT
+        # Without AGENT_ALLOW_LIST, agentDiscovery stays 'dynamic' and /api/agents does a live SHOW AGENTS
+        # filtered only by role visibility.
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+        # Service modes: the edge sends this as X-Agents-Session.
+        - snowflakeSecret:  # modes: pat keypair-service
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SIGMA_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: SIGMA_SHARED_SECRET
+        - snowflakeSecret:  # modes: pat
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        - snowflakeSecret:  # modes: keypair-service
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.SNOWFLAKE_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PRIVATE_KEY
+        # snowflake-oauth: the AGENTS_SIGMA_OAUTH client (create-oauth-integration.sh). OAUTH_REDIRECT_URI must
+        # equal the integration's exactly. The client secret, when set, wins over the RS256 assertion key.
+        - snowflakeSecret:  # modes: snowflake-oauth
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_CLIENT_ID
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_ID
+        - snowflakeSecret:  # modes: snowflake-oauth; if-set: OAUTH_CLIENT_PRIVATE_KEY|OAUTH_CLIENT_PRIVATE_KEY_FILE
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_CLIENT_PRIVATE_KEY
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_PRIVATE_KEY
+        - snowflakeSecret:  # modes: snowflake-oauth; if-set: OAUTH_CLIENT_SECRET
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_CLIENT_SECRET
+          secretKeyRef: secret_string
+          envVarName: OAUTH_CLIENT_SECRET
+        - snowflakeSecret:  # modes: snowflake-oauth external-oauth
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.OAUTH_REDIRECT_URI
+          secretKeyRef: secret_string
+          envVarName: OAUTH_REDIRECT_URI
+        # external-oauth (Entra): the EAI must include ENTRA_EGRESS.
+        - snowflakeSecret:  # modes: external-oauth
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.EXTERNAL_OAUTH_ISSUER
+          secretKeyRef: secret_string
+          envVarName: EXTERNAL_OAUTH_ISSUER
+        - snowflakeSecret:  # modes: external-oauth
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.EXTERNAL_OAUTH_CLIENT_ID
+          secretKeyRef: secret_string
+          envVarName: EXTERNAL_OAUTH_CLIENT_ID
+        - snowflakeSecret:  # modes: external-oauth
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.EXTERNAL_OAUTH_AUDIENCE
+          secretKeyRef: secret_string
+          envVarName: EXTERNAL_OAUTH_AUDIENCE
+        - snowflakeSecret:  # modes: external-oauth; if-set: EXTERNAL_OAUTH_CLIENT_SECRET
+            objectName: AGENTS_SIGMA_APP_DB.CONFIG.EXTERNAL_OAUTH_CLIENT_SECRET
+          secretKeyRef: secret_string
+          envVarName: EXTERNAL_OAUTH_CLIENT_SECRET
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true
+      corsSettings:
+        Access-Control-Allow-Origin: ["https://app.sigmacomputing.com"]
+        Access-Control-Allow-Methods: ["POST", "GET"]
+        Access-Control-Allow-Headers: ["Authorization", "Content-Type", "X-User-Access-Token", "X-Agents-Session"]

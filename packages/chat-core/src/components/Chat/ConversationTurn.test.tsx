@@ -47,6 +47,12 @@ beforeEach(() => {
 })
 
 describe('ConversationTurn', () => {
+  it('renders Copy but no share action when the host provides no ShareButton', () => {
+    render(<ConversationTurn turn={turn({ messageId: 1 })} />)
+    expect(screen.getByRole('button', { name: /copy/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+  })
+
   it('forwards messageId and joins every SQL step for the ShareButton slot, ignoring the showSql toggle', () => {
     const onClick = vi.fn()
     shareButtonClick = onClick

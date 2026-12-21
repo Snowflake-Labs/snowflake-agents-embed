@@ -533,8 +533,8 @@ describe('streamAgentRun experimental flags', () => {
   it('adds systemPromptInternal when a user name is passed', async () => {
     setFeatureFlags(allOff)
     const fetchMock = mockStream()
-    await drain(streamAgentRun({ snowflakeToken: 'tok', query: 'hi', currentUserName: 'Jordan Rivera' }))
-    expect(bodyOf(fetchMock).experimental.systemPromptInternal.attributes.fullName).toBe('Jordan Rivera')
+    await drain(streamAgentRun({ snowflakeToken: 'tok', query: 'hi', currentUserName: 'Alex Ross' }))
+    expect(bodyOf(fetchMock).experimental.systemPromptInternal.attributes.fullName).toBe('Alex Ross')
   })
 
   it('sends the native app\'s stream flags when nativeStreamFlags is on', async () => {
@@ -579,6 +579,32 @@ describe('streamAgentRun experimental flags', () => {
       reasoningAgentFlowType: 'simple',
       reasoningAgentToolConfig: { orchestrationType: 'reasoning' },
     }))
+  })
+})
+
+describe('streamAgentRun remints on 401', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  async function drain(gen: AsyncGenerator<unknown>) { for await (const _ of gen) { /* consume */ } }
+
+  it('calls onUnauthorized and retries the run once', async () => {
+    const onUnauthorized = vi.fn().mockResolvedValue('fresh-tok')
+    setHostAdapter({ ...fakeAdapter, onUnauthorized })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401, headers: { 'Content-Type': 'application/json' },
+      }))
+      .mockResolvedValueOnce(new Response('event: response\ndata: {}\n\n', {
+        status: 200, headers: { 'Content-Type': 'text/event-stream' },
+      }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await drain(streamAgentRun({ snowflakeToken: 'stale-tok', query: 'ping' }))
+    expect(onUnauthorized).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({
+      'X-User-Access-Token': 'fresh-tok',
+    })
   })
 })
 

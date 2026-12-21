@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleApi, normalizeOrigin, onRequest } from './api-proxy'
 import { signEdgeSession } from './edge-session'
-import { defaultRuntime } from './runtime'
+import { defaultRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 const SECRET = 'test-secret-test-secret-test-secret'
 const ORIGIN = 'https://tab.example.com'

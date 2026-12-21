@@ -1,0 +1,6 @@
+definition_version: 1
+streamlit:
+  name: SETUP_WIZARD
+  query_warehouse: app_wh
+  main_file: setup_wizard.py
+  env_file: environment.yml

@@ -5,21 +5,27 @@
 #
 #   bash apps/teams/scripts/validate-env.sh [--live] [-c <snow connection>]
 #
-# --live also asks Snowflake (SHOW ENDPOINTS) whether SPCS_INGRESS_HOST is the service's real
-# ingress host. Exits 1 if any check fails; warnings do not fail. Values are never printed.
+# --live also asks Snowflake whether SPCS_INGRESS_HOST is the service's real ingress host (SHOW ENDPOINTS),
+# that the snow connection is the .env account, that AGENTS_TEAMS_USER has USAGE on DEFAULT_AGENT_FQN and the
+# service's endpoint role and no secret grants, and that AGENTS_TEAMS_SVC has a user-level network policy.
+# VALIDATE_FOR=spcs-create (set by deploy-spcs.sh --create) downgrades a missing SPCS upstream to a warning:
+# the ingress URL exists only once the service does. Exits 1 if any check fails; warnings do not fail.
+# Values are never printed.
 
 set -uo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 ERRORS=0; WARNINGS=0
 ok()   { echo -e "  ${GREEN}ok${NC}    $*"; }
 warn() { echo -e "  ${YELLOW}warn${NC}  $*"; WARNINGS=$((WARNINGS+1)); }
 fail() { echo -e "  ${RED}FAIL${NC}  $*"; ERRORS=$((ERRORS+1)); }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
-# shellcheck source=lib/env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
+# shellcheck source=../../../scripts/lib/env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/snow.sh"
+CREATING=0; [[ "${VALIDATE_FOR:-}" == spcs-create ]] && CREATING=1
 
 LIVE=0; CONN=""
 while [[ $# -gt 0 ]]; do
@@ -49,14 +55,16 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 perm="$(stat -f '%Lp' "$ENV_FILE" 2>/dev/null || stat -c '%a' "$ENV_FILE" 2>/dev/null || echo 600)"
 [[ "$perm" == 600 || "$perm" == 400 ]] && ok "apps/teams/.env permissions $perm" || warn "apps/teams/.env is mode $perm; run chmod 600"
-# Any other env file in the repo (tab local, root, test) should also be owner-only.
+# Any other untracked env file in the repo (tab local, root, test) should also be owner-only. Tracked ones
+# (packages/tab/.env.production) are public by design and keep the checkout's mode. Agent worktrees are other checkouts.
 while IFS= read -r -d '' f; do
   [[ "$f" == "$ENV_FILE" ]] && continue
+  git -C "$REPO_ROOT" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && continue
   p="$(stat -f '%Lp' "$f" 2>/dev/null || stat -c '%a' "$f" 2>/dev/null || echo 600)"
   rel="${f#"$REPO_ROOT"/}"
   [[ "$p" == 600 || "$p" == 400 ]] && ok "$rel permissions $p" || warn "$rel is mode $p; run chmod 600"
 done < <(find "$REPO_ROOT" \( -name '.env' -o -name '.env.*' \) ! -name '*.example' \
-  -not -path '*/node_modules/*' -not -path '*/.git/*' -print0 2>/dev/null)
+  -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path "$REPO_ROOT/.claude/worktrees/*" -print0 2>/dev/null)
 
 for k in AZURE_TENANT_ID BOT_APP_ID BOT_APP_SECRET OBO_CLIENT_ID OBO_CLIENT_SECRET SNOWFLAKE_ENTRA_APP_ID \
          SNOWFLAKE_PAT DEFAULT_AGENT_FQN APPS_API_HOST TAB_BASE_HOST; do
@@ -80,17 +88,22 @@ if [[ -n "$TAB_URL" && -n "$TAB_HOST" && "$TAB_URL" != "https://${TAB_HOST}" ]];
   fail "TAB_BASE_URL does not equal https://TAB_BASE_HOST"
 fi
 INGRESS="$(envval SPCS_INGRESS_HOST)"; SPCS_BASE="$(envval SPCS_BASE)"; MODE="$(envval NETWORK_MODE)"; MODE="${MODE:-public}"
+# The .env.example value (<instance>-<org>-<account>...) is a placeholder, not a host.
+[[ "$INGRESS" == *'<'* ]] && INGRESS=""
+[[ "$SPCS_BASE" == *'<'* ]] && SPCS_BASE=""
+# deploy-spcs.sh --create runs before the service (and so its ingress URL) exists, and writes it afterwards.
+upstream_missing() { if (( CREATING )); then warn "$1 (deploy-spcs.sh --create writes it once the service is up)"; else fail "$1"; fi; }
 case "$MODE" in
-  public|hybrid) [[ -n "$INGRESS" || -n "$SPCS_BASE" ]] && ok "SPCS upstream set" || fail "set SPCS_INGRESS_HOST or SPCS_BASE" ;;
+  public|hybrid) [[ -n "$INGRESS" || -n "$SPCS_BASE" ]] && ok "SPCS upstream set" || upstream_missing "set SPCS_INGRESS_HOST or SPCS_BASE" ;;
   privatelink)
-    [[ "$SPCS_BASE" == https://*privatelink* ]] && ok "SPCS_BASE looks like a privatelink ingress URL" \
-      || fail "NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>" ;;
+    if [[ "$SPCS_BASE" == https://*privatelink* ]]; then ok "SPCS_BASE looks like a privatelink ingress URL"
+    elif [[ -z "$SPCS_BASE" ]]; then upstream_missing "NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>"
+    else fail "NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>"; fi ;;
   *) fail "NETWORK_MODE must be public, hybrid or privatelink" ;;
 esac
 if [[ -n "$INGRESS" && ( "$INGRESS" == *://* || "$INGRESS" == */* ) ]]; then fail "SPCS_INGRESS_HOST must be a bare host"; fi
 if (( LIVE )) && [[ -n "$INGRESS" ]]; then
-  SNOW=(snow); [[ -n "$CONN" ]] && SNOW=(snow -c "$CONN")
-  LIVE_HOSTS="$("${SNOW[@]}" sql --silent --format json -q "SHOW ENDPOINTS IN SERVICE AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS" 2>/dev/null \
+  LIVE_HOSTS="$(snow_sql --silent --format json -q "SHOW ENDPOINTS IN SERVICE AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS" 2>/dev/null \
     | python3 -c "import sys,json;print(' '.join(r.get('ingress_url') or '' for r in json.load(sys.stdin)))" 2>/dev/null || true)"
   if [[ -z "$LIVE_HOSTS" ]]; then warn "could not read SHOW ENDPOINTS (service missing or snow not logged in)"
   elif [[ " $LIVE_HOSTS " == *" ${INGRESS} "* ]]; then ok "SPCS_INGRESS_HOST matches the live endpoint"
@@ -120,8 +133,15 @@ done
 [[ -n "$ES" && "$ES" == "$BL" ]] && fail "EDGE_SESSION_SECRET and BOT_LINK_SECRET must differ"
 
 echo "Legacy keys"
-LEGACY="$({ grep -ioE '^[[:space:]]*(SALESFORCE|TABLEAU|SIGMA|POWERBI|PBI)_[A-Z0-9_]*' "$ENV_FILE" || true; } | tr -d ' \t' | sort -u | tr '\n' ' ')"
+LEGACY="$({ grep -ioE '^[[:space:]]*(SALESFORCE|TABLEAU|SIGMA|POWERBI|PBI|SERVICENOW)_[A-Z0-9_]*' "$ENV_FILE" || true; } | tr -d ' \t' | sort -u | tr '\n' ' ')"
 [[ -z "$LEGACY" ]] && ok "none" || warn "non-Teams keys present (unused on main): ${LEGACY}"
+
+if (( LIVE )); then
+  echo "Snowflake (--live)"
+  # shellcheck source=../../../scripts/lib/live-checks.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/live-checks.sh"
+  live_snowflake_checks AGENTS_TEAMS_USER "$(envval DEFAULT_AGENT_FQN)" AGENTS_TEAMS_SVC AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS
+fi
 
 echo; echo "$ERRORS error(s), $WARNINGS warning(s)"
 exit $(( ERRORS > 0 ))

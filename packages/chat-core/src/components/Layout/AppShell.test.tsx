@@ -194,4 +194,59 @@ describe('AppShell agent bootstrap precedence', () => {
     render(<AppShell adapter={noThreadAdapter({ defaultAgentFqn: undefined })} />)
     await waitFor(() => expect(useChatStore.getState().activeAgentFqn).toBe(threeSixty.fqn))
   })
+
+  it('skips a host default that is not listed and falls back to the /api/config default', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ defaultAgentFqn: threeSixty.fqn }),
+      { status: 200 },
+    )))
+    render(<AppShell adapter={noThreadAdapter({ defaultAgentFqn: 'DB.SCH.UNLISTED' })} />)
+    await waitFor(() => expect(useChatStore.getState().activeAgentFqn).toBe(threeSixty.fqn))
+    const active = useChatStore.getState().openThreads[useChatStore.getState().activeThreadTempId!]
+    expect(active.agentFqn).toBe(threeSixty.fqn)
+  })
+
+  it('falls back to the first listed agent when no default is listed', async () => {
+    render(<AppShell adapter={noThreadAdapter({ defaultAgentFqn: 'DB.SCH.UNLISTED' })} />)
+    await waitFor(() => expect(useChatStore.getState().activeAgentFqn).toBe(sales.fqn))
+  })
+
+  it('does not replace a conversation the user started before agents finished loading', async () => {
+    let resolveAgents!: (a: typeof sales[]) => void
+    vi.mocked(fetchAgents).mockReset().mockReturnValue(new Promise((r) => { resolveAgents = r as never }))
+    const tempId = 'tmp-user'
+    useChatStore.setState({
+      activeAgentFqn: '',
+      activeThreadTempId: tempId,
+      openThreads: {
+        [tempId]: { tempId, agentFqn: 'DB.SCH.OTHER', thread: {}, isStreaming: false,
+          turns: [{ id: 't1', role: 'user', steps: [], text: 'hi', citations: [], artifacts: [], status: 'done' }] as never },
+      },
+    })
+    render(<AppShell adapter={noThreadAdapter()} />)
+    resolveAgents([sales, threeSixty])
+    await new Promise((r) => setTimeout(r, 50))
+    expect(useChatStore.getState().activeThreadTempId).toBe(tempId)
+    expect(useChatStore.getState().openThreads[tempId].turns).toHaveLength(1)
+  })
+
+  it('gives an early conversation sent with no agent the default, so later chats are not agentless', async () => {
+    let resolveAgents!: (a: typeof sales[]) => void
+    vi.mocked(fetchAgents).mockReset().mockReturnValue(new Promise((r) => { resolveAgents = r as never }))
+    const tempId = 'tmp-early'
+    useChatStore.setState({
+      activeAgentFqn: '',
+      activeThreadTempId: tempId,
+      openThreads: {
+        [tempId]: { tempId, agentFqn: '', thread: {}, isStreaming: false,
+          turns: [{ id: 't1', role: 'user', steps: [], text: 'hi', citations: [], artifacts: [], status: 'done' }] as never },
+      },
+    })
+    render(<AppShell adapter={noThreadAdapter()} />)
+    resolveAgents([sales, threeSixty])
+    await waitFor(() => expect(useChatStore.getState().activeAgentFqn).toBe(sales.fqn))
+    expect(useChatStore.getState().activeThreadTempId).toBe(tempId)
+    expect(useChatStore.getState().openThreads[tempId].agentFqn).toBe(sales.fqn)
+    expect(useChatStore.getState().openThreads[tempId].turns).toHaveLength(1)
+  })
 })

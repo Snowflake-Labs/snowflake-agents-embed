@@ -71,6 +71,37 @@ describe('hostFetch', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
+  it('lets the reminted token win over a stale X-User-Access-Token already on init', async () => {
+    const onUnauthorized = vi.fn().mockResolvedValue('fresh-tok')
+    setHostAdapter({ ...fakeAdapter, onUnauthorized })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('expired', { status: 401 }))
+      .mockResolvedValueOnce(new Response('[]', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res = await hostFetch('stale', '/api/agent/run', {
+      method: 'POST',
+      headers: { 'X-User-Access-Token': 'stale', Accept: 'text/event-stream' },
+    })
+    expect(res.status).toBe(200)
+    expect(fetchMock.mock.calls[1][1].headers).toMatchObject({
+      'X-User-Access-Token': 'fresh-tok',
+      Accept: 'text/event-stream',
+    })
+  })
+
+  it('drops a stale X-Edge-Session on init so the adapter supplies the current one', async () => {
+    const onUnauthorized = vi.fn().mockResolvedValue('fresh-tok')
+    setHostAdapter({ ...fakeAdapter, onUnauthorized })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('expired', { status: 401 }))
+      .mockResolvedValueOnce(new Response('[]', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await hostFetch('stale', '/api/threads', { headers: { 'X-Edge-Session': 'stale-session' } })
+    expect(fetchMock.mock.calls[1][1].headers['X-Edge-Session']).toBeUndefined()
+  })
+
   it('does not retry when onUnauthorized returns null', async () => {
     setHostAdapter({ ...fakeAdapter, onUnauthorized: async () => null })
     const fetchMock = vi.fn().mockResolvedValue(new Response('nope', { status: 401 }))

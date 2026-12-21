@@ -1,0 +1,17 @@
+{
+  "visual": {
+    "name": "snowflakeAgents",
+    "displayName": "Snowflake Agent",
+    "guid": "SnowflakeAgentsPbi3C91D7",
+    "visualClassName": "Visual",
+    "version": "1.0.0.0",
+    "description": "Chat with a Snowflake Cortex agent about the current Power BI report.",
+    "supportUrl": "https://github.com/Snowflake-Labs/snowflake-agents-embed",
+    "gitHubUrl": "https://github.com/Snowflake-Labs/snowflake-agents-embed"
+  },
+  "apiVersion": "5.11.0",
+  "author": { "name": "Snowflake", "email": "support@snowflake.com" },
+  "assets": { "icon": "assets/icon.png" },
+  "externalJS": [],
+  "stringResources": []
+}

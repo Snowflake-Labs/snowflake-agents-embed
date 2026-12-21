@@ -1,7 +1,8 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
 import type { Hono } from 'hono'
-import { snowflakeBase, snowflakeHeaders, type SnowflakeCredential } from '../snowflake/credential.js'
+import { snowflakeHeaders, type SnowflakeCredential } from '../snowflake/credential.js'
+import { cortexThreadsUrl, createThreadRequest } from '../snowflake/cortex-client.js'
 import { InvalidPathIdError, threadUrl } from '../snowflake/path-id.js'
 import { fetchWithTimeout } from '../snowflake/fetch-timeout.js'
 import { isCredentialFailure } from '../host/credentialResolver.js'
@@ -63,7 +64,7 @@ function threadsFailureResponse(err: unknown): Response {
 
 export function registerThreadRoutes(app: Hono, deps: CortexRouteDeps) {
   function cortexBase() {
-    return `${snowflakeBase(deps.config.snowflakeAccount)}/api/v2/cortex/threads`
+    return cortexThreadsUrl(deps.config.snowflakeAccount)
   }
 
   function headers(cred: SnowflakeCredential) {
@@ -288,16 +289,13 @@ export function registerThreadRoutes(app: Hono, deps: CortexRouteDeps) {
     if (isCredentialFailure(cred)) return c.json({ error: cred.error }, cred.status)
 
     const reqBody = await c.req.json().catch(() => ({}))
-    const createBody: Record<string, unknown> = { origin_application: deps.host.originApp }
-    if (reqBody && typeof reqBody === 'object' && !Array.isArray(reqBody)) {
-      const name = (reqBody as Record<string, unknown>).thread_name
-      if (typeof name === 'string') createBody.thread_name = name
-    }
-    const res = await fetchWithTimeout(cortexBase(), {
-      method: 'POST',
-      headers: headers(cred),
-      body: JSON.stringify(createBody),
-    })
+    const name = reqBody && typeof reqBody === 'object' && !Array.isArray(reqBody)
+      ? (reqBody as Record<string, unknown>).thread_name
+      : undefined
+    const res = await fetchWithTimeout(
+      cortexBase(),
+      createThreadRequest(cred, deps.host.originApp, typeof name === 'string' ? name : undefined),
+    )
     if (!res.ok) return redactedUpstreamError(res)
     // Unlike the GET paths, this response was never normalized - Cortex returns raw
     // created_on/updated_on (epoch ms), so a thread created here sat in "Undated" until

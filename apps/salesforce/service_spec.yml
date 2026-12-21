@@ -1,0 +1,57 @@
+# CREATE SERVICE spec for salesforce-server. Used only by `deploy-spcs.sh --create`, which renders a temp copy:
+# <your-account> and SALESFORCE_AUTH_MODE from apps/salesforce/.env, the CONFIG schema from SECRET_SCHEMA, and for
+# keypair-service SALESFORCE_ALLOW_KEYPAIR, SNOWFLAKE_USER and the SNOWFLAKE_PRIVATE_KEY secret. Later deploys alter
+# the live spec (DESCRIBE SERVICE), so edit the env block there or recreate the service. Write-back is on here: the
+# admin ceiling allows the kinds below and each component's settings narrow them (default-deny when unset).
+# No credential lives in this file (secrets come from Snowflake SECRET objects).
+spec:
+  containers:
+    - name: agents-sfdc-app
+      image: /agents_sfdc_app_db/public/image_repo/agents-sfdc-app:latest
+      env:
+        SALESFORCE_AUTH_MODE: external-oauth
+        SNOWFLAKE_ACCOUNT: <your-account>
+        SALESFORCE_ALLOW_WRITEBACK: "true"
+        SALESFORCE_WRITEBACK_KINDS: navigateToRecord,navigateToList,openUrl,updateField,createTask
+        SALESFORCE_ALLOW_RECORD_CONTEXT: "true"
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_SFDC_APP_DB.CONFIG.SNOWFLAKE_PAT
+          secretKeyRef: secret_string
+          envVarName: SNOWFLAKE_PAT
+        - snowflakeSecret:
+            objectName: AGENTS_SFDC_APP_DB.CONFIG.SALESFORCE_SHARED_SECRET
+          secretKeyRef: secret_string
+          envVarName: SALESFORCE_SHARED_SECRET
+        - snowflakeSecret:
+            objectName: AGENTS_SFDC_APP_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_SFDC_APP_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+        - snowflakeSecret:
+            objectName: AGENTS_SFDC_APP_DB.CONFIG.ALLOWED_ORIGINS
+          secretKeyRef: secret_string
+          envVarName: ALLOWED_ORIGIN
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

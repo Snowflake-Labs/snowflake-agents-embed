@@ -1,0 +1,30 @@
+{
+  "name": "@snowflake-agents-embed/slack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Snowflake Inc.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@snowflake-agents-embed/chat-core": "*",
+    "react": "^19.3",
+    "react-dom": "^19.3"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16",
+    "@types/react": "^19.3",
+    "@types/react-dom": "^19.3",
+    "@vitejs/plugin-react": "^6.1",
+    "@vitest/coverage-v8": "^5.0",
+    "happy-dom": "^21.0.1",
+    "typescript": "^5.5",
+    "vite": "^8.3"
+  }
+}

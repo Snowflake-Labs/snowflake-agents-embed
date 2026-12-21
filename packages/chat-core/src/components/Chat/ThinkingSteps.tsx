@@ -100,7 +100,7 @@ function ThinkingStepsImpl({ steps, thinkingText, statusLabel, streaming, showSq
         <>
           <ul className="steps-list">
             {steps.map((step) => (
-              <li key={step.id} className={`step step-${step.status}`}>
+              <li key={step.id} className={`step step-${step.status}`} data-tool-type={step.toolType}>
                 <div className="step-row">
                   <StepIcon status={step.status} />
                   {/* Our own tense-aware label wins for a tool type we recognise, and only an
@@ -149,10 +149,11 @@ function ThinkingStepsImpl({ steps, thinkingText, statusLabel, streaming, showSq
             </div>
           )}
           {/* Markdown, not raw text: reasoning routinely contains lists and emphasis, which
-              rendered as literal asterisks before. */}
+              rendered as literal asterisks before. Host extensions are off: a write-back fence
+              in reasoning (drafted, or quoted from a retrieved document) shows as plain code. */}
           {thinkingText && (
             <div className="thinking-text">
-              <MarkdownMessage text={thinkingText} />
+              <MarkdownMessage text={thinkingText} extensions={false} />
             </div>
           )}
         </>

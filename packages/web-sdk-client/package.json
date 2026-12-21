@@ -1,0 +1,72 @@
+{
+  "name": "@snowflake-agents/web-sdk",
+  "version": "0.1.1",
+  "description": "Embed a Snowflake Cortex agent chat in any web page through a sandboxed iframe.",
+  "author": "Snowflake Inc.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Snowflake-Labs/snowflake-agents-embed.git",
+    "directory": "packages/web-sdk-client"
+  },
+  "homepage": "https://github.com/Snowflake-Labs/snowflake-agents-embed/tree/main/docs/web-sdk",
+  "keywords": ["snowflake", "cortex", "agent", "chat", "embed", "iframe"],
+  "sideEffects": ["./dist/sdk.js", "./dist/sdk.mjs"],
+  "files": ["dist", "src", "!src/**/*.test.ts", "!src/**/*.test.tsx", "!src/testkit.ts", "!src/test-setup.ts", "README.md", "CHANGELOG.md", "NOTICE"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./element": {
+      "source": "./src/element.ts",
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
+    "./react": {
+      "source": "./src/react.tsx",
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./protocol": {
+      "source": "./src/protocol.ts",
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./sdk.js": "./dist/sdk.js",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "rm -rf dist && vite build && vite build --config vite.sdk.config.ts && tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "vitest run --coverage",
+    "size": "node scripts/check-size.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "happy-dom": "^21.0.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.5.0",
+    "vite": "^8.3.0"
+  }
+}

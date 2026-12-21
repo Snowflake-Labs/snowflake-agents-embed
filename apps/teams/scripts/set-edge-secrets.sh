@@ -30,17 +30,14 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 warn() { echo -e "${YELLOW}!  $*${NC}" >&2; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/preflight.sh"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 [[ -f "$ENV_FILE" ]] || die "no apps/teams/.env found"
 
 CREATE_WORKER=0
@@ -53,16 +50,8 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-envval() {
-  local raw
-  raw="$({ grep -iE "^[[:space:]]*$1[[:space:]]*=" "$ENV_FILE" || true; } \
-    | head -1 | sed 's/^[^=]*=[[:space:]]*//' | tr -d '\r' | sed 's/[[:space:]]*$//')"
-  raw="${raw#\"}"
-  raw="${raw%\"}"
-  raw="${raw#\'}"
-  raw="${raw%\'}"
-  printf '%s' "$raw"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env-write.sh"
 
 require() {
   local name="$1" value="$2"
@@ -92,7 +81,7 @@ EDGE_SESSION_SECRET="$(envval EDGE_SESSION_SECRET)"
 if [[ -z "$EDGE_SESSION_SECRET" ]]; then
   # Generated once and persisted so re-runs do not invalidate live edge sessions.
   EDGE_SESSION_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
-  printf '\nEDGE_SESSION_SECRET=%s\n' "$EDGE_SESSION_SECRET" >> "$ENV_FILE"
+  ENV_SET_VAL="$EDGE_SESSION_SECRET" env_set "$ENV_FILE" EDGE_SESSION_SECRET || die "could not write EDGE_SESSION_SECRET"
   info "generated EDGE_SESSION_SECRET and saved it to apps/teams/.env"
 fi
 
@@ -100,7 +89,7 @@ BOT_LINK_SECRET="$(envval BOT_LINK_SECRET)"
 if [[ -z "$BOT_LINK_SECRET" ]]; then
   # Generated once and persisted; rotating it invalidates every stored bot sign-in.
   BOT_LINK_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
-  printf '\nBOT_LINK_SECRET=%s\n' "$BOT_LINK_SECRET" >> "$ENV_FILE"
+  ENV_SET_VAL="$BOT_LINK_SECRET" env_set "$ENV_FILE" BOT_LINK_SECRET || die "could not write BOT_LINK_SECRET"
   info "generated BOT_LINK_SECRET and saved it to apps/teams/.env"
 fi
 

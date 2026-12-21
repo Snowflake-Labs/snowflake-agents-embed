@@ -6,7 +6,7 @@ Use this appendix only to package and distribute the app (Provider) or to instal
 
 Differences from [§ 1](teams-install.md#1-extra-prerequisites): fill `SPCS_INGRESS_HOST` / `SPCS_BASE` after the service is READY from wizard tab 9 (9c, Show Endpoint URL) / `GET_SERVER_STATUS`; the Teams Snowflake secret `APPS_API_HOST` is written by the wizard / `CONFIG.SET_SECRET`; the Azure CLI is needed only if you provision a new Entra tenant or Bot resource by hand.
 
-Uses the [master guide § 5](../install-guide.md#5-native-app-path-only) pattern. Do not run `bootstrap-dev-spcs.sql` or `deploy-spcs.sh` on this path.
+Uses the [master guide § 7](../install-guide.md#7-native-app-path-b) pattern. Do not run `bootstrap-dev-spcs.sql` or `deploy-spcs.sh` on this path.
 
 ## B.1 Deploy the Native App
 
@@ -130,7 +130,7 @@ PUBLISH = FALSE
 REVIEW = FALSE;
 ```
 
-![Provider Studio: private listing draft for AGENTS_TEAMS_PACKAGE](../images/na-08-teams-publish-listing.png)
+![Provider Studio: private listing draft for AGENTS_TEAMS_PACKAGE](images/na-08-teams-publish-listing.png)
 
 > Marketplace → Provider Studio. Private listing attached to `AGENTS_TEAMS_PACKAGE`, specified consumers.
 
@@ -138,7 +138,7 @@ REVIEW = FALSE;
 
 In the **consumer** account (a role with `IMPORT SHARE` and `CREATE DATABASE`, usually ACCOUNTADMIN): Apps → Shared with me → Get. Accept the privilege requests (`CREATE COMPUTE POOL`, `BIND SERVICE ENDPOINT`, `CREATE EXTERNAL ACCESS INTEGRATION`, `CREATE SECURITY INTEGRATION`, `SNOWFLAKE.CORTEX_USER`). Name the installed app `AGENTS_TEAMS_APP` so the SQL above matches.
 
-![Consumer account: Shared with me, Get on AGENTS_TEAMS_PACKAGE](../images/na-09-teams-consumer-get.png)
+![Consumer account: Shared with me, Get on AGENTS_TEAMS_PACKAGE](images/na-09-teams-consumer-get.png)
 
 > Consumer account. Apps → Shared with me → Get, accepting the privilege requests before naming the installed app `AGENTS_TEAMS_APP`.
 
@@ -172,7 +172,7 @@ If the Entra app and Azure Bot already exist, skip tabs 1–6 and paste the exis
 
 **Tab 1: Register** the Entra app (`agents-teams-app`, single tenant, no redirect URI yet).
 
-![Teams wizard tab 1: Register an application](../images/teams-wizard-01-register.png)
+![Teams wizard tab 1: Register an application](images/teams-wizard-01-register.png)
 
 > Catalog → Apps → `AGENTS_TEAMS_APP` → SETUP_WIZARD, tab 1. Skip 1–6 if Entra and the bot already exist.
 
@@ -236,7 +236,7 @@ CALL AGENTS_TEAMS_APP.CONFIG.SET_SECRET('SNOWFLAKE_SCOPE', 'api://<snowflake-res
 CALL AGENTS_TEAMS_APP.CONFIG.SET_SECRET('APPS_API_HOST', 'apps-api.c1.<region>.<cloud>.app.snowflake.com');
 ```
 
-![Teams wizard tab 7: Configure Snowflake](../images/teams-wizard-07-snowflake.png)
+![Teams wizard tab 7: Configure Snowflake](images/teams-wizard-07-snowflake.png)
 
 > Tab 7: tenant, bot, OBO, and Snowflake OAuth resource fields.
 
@@ -263,7 +263,7 @@ CALL AGENTS_TEAMS_APP.CONFIG.GET_SERVER_STATUS();
 -- status=… endpoint=<ingress_url from SHOW ENDPOINTS> [privatelink=<privatelink_ingress_url>]
 ```
 
-![Teams wizard tab 9: CDN, Create Service, Endpoint URL](../images/teams-wizard-08-finish.png)
+![Teams wizard tab 9: CDN, Create Service, Endpoint URL](images/teams-wizard-08-finish.png)
 
 > Tab 9: CDN domain (`TAB_BASE_HOST`) then Create Service. The screenshot predates the Network tab, so its tab is labelled 8.
 
@@ -286,7 +286,7 @@ Either way the host must be **the same origin** as:
 - `apps/teams/.env` `TAB_BASE_HOST` / `TAB_BASE_URL` (manifest `contentUrl` via `zip.sh`)
 - the Entra / Teams SSO app's Application ID URI, `api://<TAB_BASE_HOST>/<OBO_CLIENT_ID>` (check with `az ad app show --id <OBO_CLIENT_ID> --query identifierUris`). The manifest `webApplicationInfo.resource` is built from `TAB_BASE_HOST`, so a different host is `AADSTS500011`
 
-A **new** hostname that Entra does not already authorize fails tab SSO with the generic "Couldn't sign you in" banner. Reuse the host that is already on the Entra app (`TAB_BASE_HOST`), or add the new one first ([§ 6](teams-install.md#6-pages-to-worker-cutover) step 1). Moving from an existing `*.pages.dev` install follows [§ 6](teams-install.md#6-pages-to-worker-cutover).
+A **new** hostname that Entra does not already authorize fails tab SSO with the generic "Couldn't sign you in" banner. Reuse the host that is already on the Entra app (`TAB_BASE_HOST`), or add the new one first ([Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover) step 1). Moving from an existing `*.pages.dev` install follows [Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover).
 
 Set the runtime secrets, then deploy. [`apps/teams/scripts/set-edge-secrets.sh`](../../apps/teams/scripts/set-edge-secrets.sh) sends all 10 from `apps/teams/.env` in one `wrangler secret bulk` call (`AZURE_TENANT_ID`, `OBO_CLIENT_ID`, `OBO_CLIENT_SECRET`, `SNOWFLAKE_SCOPE`, `ENTRA_AUDIENCE_URI`, `SPCS_BASE`, `SPCS_PAT`, `EDGE_SESSION_SECRET`, `BOT_LINK_SECRET`, `BOT_APP_ID`). It generates `EDGE_SESSION_SECRET` and `BOT_LINK_SECRET` into `.env` if they are absent. On a first install Wrangler asks whether to create the Worker so it can hold the secrets; answer yes, and the deploy replaces that placeholder and keeps the secrets. The script does not deploy, so run `deploy-tab.sh` after it:
 
@@ -392,7 +392,9 @@ Use these in place of the matching fix in [teams-troubleshooting.md](teams-troub
 
 ## B.6 Tear down Path B
 
-See [master guide § 6](../install-guide.md#6-tear-down-semantics) for `--cascade` / `--force` semantics.
+For a throwaway e2e run stack, `apps/teams/scripts/teardown.sh <run> down --yes --app` removes the run's application only (never the package or listing); see the [teams-teardown](../../skills/teams-teardown/SKILL.md) skill. The steps below are for the long-lived install.
+
+See [master guide § 8](../install-guide.md#8-tear-down) for `--cascade` / `--force` semantics.
 
 ```bash
 cd apps/teams/native-app

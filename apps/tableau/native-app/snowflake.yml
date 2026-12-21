@@ -1,0 +1,24 @@
+definition_version: 2
+entities:
+  agents_tableau_package:
+    type: application package
+    stage: stage_content.agents_tableau_stage
+    manifest: manifest.yml
+    identifier: agents_tableau_package
+    artifacts:
+      - manifest.yml
+      - README.md
+      - src: setup/*
+        dest: setup/
+      - src: services/*
+        dest: services/
+      - src: streamlit/*.py
+        dest: streamlit/
+      - src: streamlit/environment.yml
+        dest: streamlit/environment.yml
+  agents_tableau_app:
+    type: application
+    from:
+      target: agents_tableau_package
+    identifier: agents_tableau_app
+    debug: false

@@ -34,6 +34,8 @@ export interface CortexRuntimeConfig {
   agentDiscovery: 'dynamic' | 'static'
   agentsSecondaryOrigin?: string
   featureFlags: CortexFeatureFlags
+  /** Extra JSON fields merged into GET /api/config (host-specific, e.g. Tableau admin ceiling). */
+  hostPublicConfig?: Record<string, unknown>
 }
 
 export function requireEnv(env: NodeJS.ProcessEnv, key: string): string {
@@ -42,7 +44,28 @@ export function requireEnv(env: NodeJS.ProcessEnv, key: string): string {
   return val
 }
 
-export function parseCortexRuntimeConfig(env: NodeJS.ProcessEnv): CortexRuntimeConfig {
+export interface CortexRuntimeOptions {
+  /** True when the host's auth mode forwards per-user Snowflake tokens (not a service credential). */
+  forwardsUserTokens?: boolean
+}
+
+/** One AGENT_ALLOW_LIST entry: a bare FQN string or `{fqn, displayName?, description?}`; anything else is dropped. */
+function toAgentEntry(v: unknown): AgentEntry[] {
+  if (typeof v === 'string') return v.trim() ? [{ fqn: v.trim(), displayName: v.trim() }] : []
+  if (!v || typeof v !== 'object') return []
+  const { fqn, displayName, description } = v as Record<string, unknown>
+  if (typeof fqn !== 'string' || !fqn.trim()) return []
+  return [{
+    fqn: fqn.trim(),
+    displayName: typeof displayName === 'string' && displayName.trim() ? displayName : fqn.trim(),
+    ...(typeof description === 'string' ? { description } : {}),
+  }]
+}
+
+export function parseCortexRuntimeConfig(
+  env: NodeJS.ProcessEnv,
+  opts: CortexRuntimeOptions = {},
+): CortexRuntimeConfig {
   const snowflakeAccount = requireEnv(env, 'SNOWFLAKE_ACCOUNT')
   // Fail at boot, not on the first user request, when SNOWFLAKE_HOST_MODE or
   // SNOWFLAKE_HOST is unusable.
@@ -53,8 +76,7 @@ export function parseCortexRuntimeConfig(env: NodeJS.ProcessEnv): CortexRuntimeC
     // reaches it over SPCS egress.
     console.warn('[config] SNOWFLAKE_ACCOUNT contains ".privatelink"; expected the bare ORG-ACCOUNT name')
   }
-  const authMode = env.TEAMS_AUTH_MODE ?? env.AUTH_MODE
-  if (resolveSnowflakeHostMode(env) === 'internal' && (authMode === 'production' || authMode === 'local-oauth')) {
+  if (resolveSnowflakeHostMode(env) === 'internal' && opts.forwardsUserTokens) {
     console.warn(
       '[config] SNOWFLAKE_HOST_MODE=internal only accepts the SPCS service token; forwarded user tokens ' +
         'will fail with Snowflake error 395090. Use SNOWFLAKE_HOST_MODE=account for per-user sign-in.',
@@ -62,19 +84,19 @@ export function parseCortexRuntimeConfig(env: NodeJS.ProcessEnv): CortexRuntimeC
   }
   const defaultAgentFqn = env.DEFAULT_AGENT_FQN ?? ''
 
-  // AGENT_ALLOW_LIST is a JSON array of {fqn, displayName} objects. When set
-  // (and non-empty), it curates a fixed set of agents and puts discovery in
-  // 'static' mode. When absent, agents are discovered per-user via SHOW AGENTS
-  // ('dynamic' mode) - defaultAgentFqn is only an initial-selection hint and
-  // does NOT force static mode.
+  // AGENT_ALLOW_LIST is a JSON array of {fqn, displayName} objects or bare FQN
+  // strings. When set (and non-empty), it curates a fixed set of agents and puts
+  // discovery in 'static' mode. When absent, agents are discovered per-user via
+  // SHOW AGENTS ('dynamic' mode) - defaultAgentFqn is only an initial-selection
+  // hint and does NOT force static mode.
   let agentAllowList: AgentEntry[] = []
   let explicitAllowList = false
   if (env.AGENT_ALLOW_LIST) {
     try {
       const parsed = JSON.parse(env.AGENT_ALLOW_LIST)
       if (Array.isArray(parsed) && parsed.length) {
-        agentAllowList = parsed
-        explicitAllowList = true
+        agentAllowList = parsed.flatMap(toAgentEntry)
+        explicitAllowList = true // malformed entries are dropped, never widened to dynamic
       }
     } catch {
       // misconfigured JSON — leave empty so the host still starts

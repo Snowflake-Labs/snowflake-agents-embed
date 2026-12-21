@@ -2,27 +2,42 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getHostAdapter } from '../host/hostAdapter.js'
 
+const AUTH_HEADER = /^(authorization|x-user-access-token|x-edge-session)$/i
+
 function extraFromInit(init?: RequestInit): Record<string, string> | undefined {
   if (!init?.headers) return undefined
+  let raw: Record<string, string>
   if (init.headers instanceof Headers) {
-    return Object.fromEntries(init.headers.entries())
+    raw = Object.fromEntries(init.headers.entries())
+  } else if (Array.isArray(init.headers)) {
+    raw = Object.fromEntries(init.headers)
+  } else {
+    raw = { ...init.headers }
   }
-  if (Array.isArray(init.headers)) {
-    return Object.fromEntries(init.headers)
+  // Caller often pre-bakes the (now stale) token into init.headers. Drop those so a
+  // reminted token from adapter.headers() wins on the retry.
+  const extra: Record<string, string> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (AUTH_HEADER.test(key)) continue
+    extra[key] = value
   }
-  return { ...init.headers }
+  return extra
 }
 
 // Codes where reminting the token cannot possibly help: agent_forbidden is Cortex
 // rejecting the (valid) identity for the resource; network_policy_blocked never got
 // as far as evaluating identity at all (see cortex-server's upstream-error.ts).
-const AUTHORITATIVE_CODES = new Set(['agent_forbidden', 'network_policy_blocked'])
+export const AUTHORITATIVE_CODES = new Set(['agent_forbidden', 'network_policy_blocked'])
+
+export function isAuthoritativeCode(code: unknown): boolean {
+  return typeof code === 'string' && AUTHORITATIVE_CODES.has(code)
+}
 
 async function isAuthoritativeForbidden(res: Response): Promise<boolean> {
   try {
     const data: unknown = await res.clone().json()
     const code = typeof data === 'object' && data !== null ? (data as { code?: unknown }).code : undefined
-    return typeof code === 'string' && AUTHORITATIVE_CODES.has(code)
+    return isAuthoritativeCode(code)
   } catch {
     return false
   }

@@ -7,7 +7,8 @@ export interface ShareSnapshot {
   threadId?: number
 }
 
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac } from 'node:crypto'
+import { safeEqual } from '@snowflake-agents-embed/cortex-server/crypto/safe-equal'
 
 /** HMAC-SHA256 over the exact `s` parameter text, base64url. Sign server-side only. */
 export function signSnapshotParam(encoded: string, secret: string): string {
@@ -16,9 +17,7 @@ export function signSnapshotParam(encoded: string, secret: string): string {
 
 function validSignature(encoded: string, sig: string | null | undefined, secret: string | undefined): boolean {
   if (!secret || !sig) return false
-  const expected = Buffer.from(signSnapshotParam(encoded, secret))
-  const given = Buffer.from(sig)
-  return expected.length === given.length && timingSafeEqual(expected, given)
+  return safeEqual(signSnapshotParam(encoded, secret), sig)
 }
 
 // Base64url decode — mirrors the client's share-snapshot encoder (UTF-8 safe).

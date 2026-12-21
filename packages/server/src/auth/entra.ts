@@ -1,6 +1,6 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
-import { createRemoteJWKSet } from 'jose'
+import { remoteJwks } from '@snowflake-agents-embed/cortex-server/auth/jwks'
 import {
   entraJwksUrl,
   validateEntraToken as validate,
@@ -13,7 +13,7 @@ export type { EntraPayload }
 export function createEntraValidator(config: Config) {
   if (config.authMode === 'local-pat') return null
 
-  const JWKS = createRemoteJWKSet(config.jwksUri ? new URL(config.jwksUri) : entraJwksUrl(config.tenantId!))
+  const JWKS = remoteJwks(config.jwksUri ?? entraJwksUrl(config.tenantId!))
 
   return (token: string): Promise<EntraPayload> =>
     validate(token, JWKS, {

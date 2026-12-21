@@ -13,6 +13,7 @@ import { joinThinking } from '../lib/thinkingText.js'
 import { statusLabel } from '../lib/statusLabel.js'
 import { useChatStore } from '../store/chatStore.js'
 import { getHostAdapter } from '../host/hostAdapter.js'
+import { isAuthoritativeCode } from '../api/hostFetch.js'
 
 /**
  * Status codes never shown as live narration, ported from the native app's own deny-list.
@@ -85,7 +86,7 @@ export function useAgentStream(snowflakeToken: string) {
 
     const aid = uuid()
     appendTurn(tempId, {
-      id: aid, role: 'assistant', steps: [], text: '', citations: [], artifacts: [], status: 'streaming',
+      id: aid, role: 'assistant', steps: [], text: '', citations: [], artifacts: [], status: 'streaming', live: true,
     })
     setStreaming(tempId, true)
 
@@ -381,7 +382,7 @@ export function useAgentStream(snowflakeToken: string) {
       }
           break
         } catch (inner: any) {
-          if (!retriedUnauthorized && (inner.status === 401 || inner.status === 403)) {
+          if (!retriedUnauthorized && (inner.status === 401 || inner.status === 403) && !isAuthoritativeCode(inner.code)) {
             let next: string | null = null
             try {
               next = (await getHostAdapter().onUnauthorized?.()) ?? null

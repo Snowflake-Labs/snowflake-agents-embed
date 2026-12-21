@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { buildAgentRunUrl, resolveAuthorizedAgent } from '../snowflake/agent-ref.js'
+import { agentPolicyFor, resolveAuthorizedAgent } from '../snowflake/agent-ref.js'
 import { applyAttachments } from './attachments.js'
-import { snowflakeHeaders } from '../snowflake/credential.js'
+import { agentRunRequest } from '../snowflake/cortex-client.js'
 import {
   AGENT_RUN_PING_MS,
   fetchWithTimeoutStreaming,
@@ -161,6 +161,7 @@ export function registerAgentRunRoutes(app: Hono, deps: CortexRouteDeps) {
   app.post('/api/agent/run', limitBody, async (c) => {
     const cred = await deps.host.credentials.resolve(c)
     if (isCredentialFailure(cred)) return c.json({ error: cred.error }, cred.status)
+    const policy = agentPolicyFor(deps.config, cred)
 
     const rawBody = await c.req.text()
     let body: Record<string, unknown>
@@ -176,14 +177,15 @@ export function registerAgentRunRoutes(app: Hono, deps: CortexRouteDeps) {
     const requestedFqn: string = (body.agentFqn as string | undefined) ?? deps.config.defaultAgentFqn
     if (!requestedFqn) return c.json({ error: 'Agent not configured' }, 500)
 
-    const authorized = resolveAuthorizedAgent(
-      requestedFqn,
-      deps.config.agentDiscovery,
-      deps.config.agentAllowList,
-    )
-    if (!authorized.ok) return c.json({ error: authorized.error }, authorized.status)
-
-    const url = buildAgentRunUrl(deps.config.snowflakeAccount, authorized.ref)
+    const authorized = resolveAuthorizedAgent(requestedFqn, policy.agentDiscovery, policy.agentAllowList)
+    if (!authorized.ok) {
+      return c.json(
+        authorized.status === 403
+          ? { error: authorized.error, code: 'agent_forbidden' }
+          : { error: authorized.error },
+        authorized.status,
+      )
+    }
 
     const attached = applyAttachments(body, deps.config.featureFlags?.fileUpload === true)
     if (!attached.ok) return c.json({ error: attached.error }, attached.status)
@@ -199,13 +201,9 @@ export function registerAgentRunRoutes(app: Hono, deps: CortexRouteDeps) {
     // A longer bound than the SQL-API routes: agent runs can involve multiple
     // tool calls before the first byte streams back. The streaming helper then
     // keeps a 300s wall-clock bound armed across the body-read phase.
-    const { response: upstream, dispose } = await fetchWithTimeoutStreaming(url, {
-      method: 'POST',
-      headers: snowflakeHeaders(cred, 'text/event-stream'),
-      body: JSON.stringify({
-        ...cortexBody,
-        stream: true,
-      }),
+    const run = agentRunRequest(deps.config.snowflakeAccount, authorized.ref, cred, cortexBody)
+    const { response: upstream, dispose } = await fetchWithTimeoutStreaming(run.url, {
+      ...run.init,
       signal: c.req.raw.signal,
     })
 

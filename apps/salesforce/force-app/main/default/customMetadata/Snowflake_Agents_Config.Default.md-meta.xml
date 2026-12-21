@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder. deploy-sfdc.sh renders the real values from .env. Non-secret fields only. -->
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Default</label>
+    <protected>false</protected>
+    <values><field>Auth_Mode__c</field><value xsi:type="xsd:string">external-oauth</value></values>
+    <values><field>Edge_Url__c</field><value xsi:type="xsd:string">https://your-edge.example.com</value></values>
+    <values><field>Snowflake_Account_Url__c</field><value xsi:type="xsd:string">https://account.snowflakecomputing.com</value></values>
+    <values><field>Oauth_Issuer__c</field><value xsi:type="xsd:string">https://your-domain.my.salesforce.com</value></values>
+    <values><field>Oauth_Cert_Dev_Name__c</field><value xsi:type="xsd:string">SnowflakeAgentsCert</value></values>
+    <values><field>Oauth_Snowflake_Role__c</field><value xsi:type="xsd:string">AGENTS_SFDC_USER</value></values>
+    <values><field>Jwt_Ttl_Seconds__c</field><value xsi:type="xsd:double">900.0</value></values>
+</CustomMetadata>

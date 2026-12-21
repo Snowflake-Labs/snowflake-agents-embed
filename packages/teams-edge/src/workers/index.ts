@@ -12,8 +12,10 @@
 //                      routes by service, so SPCS_BASE only sets the Host header and SNI.
 // Anything else, or vpc without the binding, fails closed: no request is proxied.
 
+import { createWorkerApp } from '@snowflake-agents-embed/edge-core/worker-app'
+import { createWorkerRuntime } from '@snowflake-agents-embed/edge-core/worker-runtime'
+import type { EdgeRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 import { route, type EdgeEnv } from '../core/router'
-import { defaultRuntime, type EdgeRuntime } from '../core/runtime'
 
 export interface WorkerEnv extends EdgeEnv {
   ASSETS: Fetcher
@@ -21,31 +23,10 @@ export interface WorkerEnv extends EdgeEnv {
   SPCS_VPC?: Fetcher
 }
 
+// The bot is verified at the edge in every mode; the private ingress has no public hop of its own.
 export function workerRuntime(env: WorkerEnv): EdgeRuntime {
-  const mode = env.SPCS_UPSTREAM || 'public'
-  if (mode === 'public') return defaultRuntime
-  if (mode === 'vpc') {
-    const vpc = env.SPCS_VPC
-    if (!vpc) throw new Error('SPCS_UPSTREAM=vpc but the SPCS_VPC binding is missing')
-    return {
-      upstreamFetch: (request) => vpc.fetch(request),
-      clientIp: defaultRuntime.clientIp,
-      // The private ingress has no public hop of its own, so the edge must verify the bot.
-      requireBotVerify: true,
-    }
-  }
-  throw new Error(`Unknown SPCS_UPSTREAM "${mode}"`)
+  return createWorkerRuntime(env, { requireBotVerify: true })
 }
 
-export default {
-  async fetch(request, env) {
-    let rt: EdgeRuntime
-    try {
-      rt = workerRuntime(env)
-    } catch (err) {
-      console.error('Edge misconfigured:', (err as Error).message)
-      return Response.json({ error: 'Edge misconfigured' }, { status: 500 })
-    }
-    return (await route(request, env, rt)) ?? env.ASSETS.fetch(request)
-  },
-} satisfies ExportedHandler<WorkerEnv>
+// No securityHeaders: the tab's _headers file sets the page headers on static assets.
+export default createWorkerApp<WorkerEnv>({ route, requireBotVerify: true }) satisfies ExportedHandler<WorkerEnv>

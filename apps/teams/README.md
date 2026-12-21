@@ -39,7 +39,7 @@ npm workspaces (`packages/*`):
 | [`packages/server`](../../packages/server) | SPCS backend: agent SSE relay, token exchange, Teams bot webhook | Hono, `@hono/node-server`, `botbuilder`, `jose` |
 | [`packages/teams-manifest`](../../packages/teams-manifest) | Teams app manifest + icons | — |
 
-Supporting dirs: [`native-app/`](native-app) (Snowflake Native App manifest, setup SQL, SPCS service specs, and the Streamlit setup wizard), [`docs/`](docs), `Dockerfile` / `docker-compose.yml`.
+Supporting dirs: [`native-app/`](native-app) (Snowflake Native App manifest, setup SQL, SPCS service specs, and the Streamlit setup wizard), [`docs/teams/`](../../docs/teams), `Dockerfile` / `docker-compose.yml`.
 
 ## Auth modes
 
@@ -86,7 +86,7 @@ bash apps/teams/scripts/set-edge-secrets.sh
 bash apps/teams/scripts/deploy-tab.sh            # or --privatelink
 ```
 
-`deploy-tab.sh` builds the tab and runs `wrangler deploy` from `packages/teams-edge`. The Worker name comes from `EDGE_WORKER_NAME`, else legacy `PAGES_PROJECT`, else the first label of a `*.workers.dev` `TAB_BASE_HOST`, else `agents-embed-teams`. `set-pages-secrets.sh` is a deprecation shim for `set-edge-secrets.sh`. Moving an existing `*.pages.dev` install: [Pages to Worker cutover](../../docs/teams/teams-install.md#6-pages-to-worker-cutover).
+`deploy-tab.sh` builds the tab and runs `wrangler deploy` from `packages/teams-edge`. The Worker name comes from `EDGE_WORKER_NAME`, else legacy `PAGES_PROJECT`, else the first label of a `*.workers.dev` `TAB_BASE_HOST`, else `agents-embed-teams`. `set-pages-secrets.sh` is a deprecation shim for `set-edge-secrets.sh`. Moving an existing `*.pages.dev` install: [Pages to Worker cutover](../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover).
 
 ### Server → Snowflake Native App on SPCS
 

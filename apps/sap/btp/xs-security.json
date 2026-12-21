@@ -1,0 +1,14 @@
+{
+  "xsappname": "sfagents",
+  "tenant-mode": "dedicated",
+  "description": "Snowflake Agents for SAP Build Work Zone (Unofficial)",
+  "scopes": [
+    { "name": "$XSAPPNAME.User", "description": "Use the Snowflake agent assistant" }
+  ],
+  "role-templates": [
+    { "name": "SnowflakeAgentsUser", "description": "Use the Snowflake agent assistant", "scope-references": ["$XSAPPNAME.User"] }
+  ],
+  "role-collections": [
+    { "name": "Snowflake Agents User", "description": "Can open the Snowflake agent in SAP Build Work Zone", "role-template-references": ["$XSAPPNAME.SnowflakeAgentsUser"] }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "snowflake-agents-salesforce-metadata",
+  "private": true,
+  "description": "Salesforce DX project tooling (LWC jest). Not an npm workspace; run npm install here.",
+  "scripts": {
+    "test:lwc": "sfdx-lwc-jest"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "^7.0.1"
+  }
+}

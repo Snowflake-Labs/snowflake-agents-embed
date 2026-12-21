@@ -15,15 +15,18 @@ set -euo pipefail
 # exist (set-edge-secrets.sh creates it on a first install); pass --create to deploy a new one.
 # Account-specific ids come from apps/teams/.env (BOT_LINKS_KV_ID, and SPCS_VPC_SERVICE_ID for privatelink),
 # never from the repo: the script renders packages/teams-edge/wrangler.local.jsonc (gitignored) from the
-# wrangler.jsonc template and deploys that. With --create a missing KV namespace is found or created and its
-# id is written to .env. EDGE_CUSTOM_DOMAIN (a bare hostname on a zone in this Cloudflare account) adds a
-# custom-domain route to the rendered config so every deploy keeps it.
+# wrangler.jsonc template and deploys that. With --create a missing KV namespace is found (Teams-owned titles
+# only: TEAMS_BOT_LINKS or <worker>-BOT_LINKS) or created as TEAMS_BOT_LINKS, and its id is written to .env.
+# EDGE_CUSTOM_DOMAIN (a bare hostname on a zone in this Cloudflare account) adds a custom-domain route to the
+# rendered config so every deploy keeps it.
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 die() { echo "✗  $*" >&2; exit 1; }
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/preflight.sh"
+# shellcheck source=../../../scripts/lib/env-write.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env-write.sh"
 env_get() {
   local key="$1" raw
   [[ -f "$ENV_FILE" ]] || return 0
@@ -40,7 +43,7 @@ while [[ $# -gt 0 ]]; do
     --public) MODE_FLAG=public ;;
     --privatelink) MODE_FLAG=privatelink ;;
     --create) CREATE_WORKER=1 ;;
-    -h|--help) sed -n '4,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '6,21p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 1 ;;
   esac
   shift
@@ -69,20 +72,7 @@ case "$NETWORK_MODE" in
 esac
 
 # Keep in lockstep with set-edge-secrets.sh so the deploy hits the Worker holding the secrets.
-if [[ -z "$EDGE_WORKER_NAME" && -n "$TAB_BASE_HOST" ]]; then
-  host="${TAB_BASE_HOST#https://}"
-  host="${host#http://}"
-  host="${host%%/*}"
-  case "$host" in
-    *.workers.dev) EDGE_WORKER_NAME="${host%%.*}" ;;
-    *.pages.dev)   EDGE_WORKER_NAME="${host%.pages.dev}" ;;
-  esac
-fi
-EDGE_WORKER_NAME="${EDGE_WORKER_NAME:-agents-embed-teams}"
-if [[ ! "$EDGE_WORKER_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
-  echo "EDGE_WORKER_NAME \"${EDGE_WORKER_NAME}\" is not a valid Worker name (lowercase letters, digits, hyphens)" >&2
-  exit 1
-fi
+EDGE_WORKER_NAME="$(resolve_worker_name "$EDGE_WORKER_NAME" "$TAB_BASE_HOST" agents-embed-teams)"
 
 EDGE_DIR="${REPO_ROOT}/packages/teams-edge"
 WRANGLER_TEMPLATE="${EDGE_DIR}/wrangler.jsonc"
@@ -131,28 +121,32 @@ fi
 if [[ -z "$BOT_LINKS_KV_ID" ]]; then
   [[ "$CREATE_WORKER" == 1 ]] || die "BOT_LINKS_KV_ID is not set in apps/teams/.env.
    Re-run with --create to find or create the namespace and record its id,
-   or run: (cd packages/teams-edge && npx wrangler kv namespace create BOT_LINKS) and put the id in .env."
+   or run: (cd packages/teams-edge && npx wrangler kv namespace create TEAMS_BOT_LINKS) and put the id in .env."
+  # Only a Teams-owned title is reused: TEAMS_BOT_LINKS (created here), or <worker>-BOT_LINKS from an older
+  # wrangler that prefixed the Worker name. A bare BOT_LINKS may belong to another host (Slack's install once
+  # used that title), so it is never picked up silently.
   if [[ "$kv_listed" == 1 ]]; then
-    BOT_LINKS_KV_ID="$(node -e '
+    BOT_LINKS_KV_ID="$(KV_WORKER="$EDGE_WORKER_NAME" node -e '
+      const titles = new Set(["TEAMS_BOT_LINKS", process.env.KV_WORKER + "-BOT_LINKS", "agents-embed-teams-BOT_LINKS"]);
       let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
-        const m = JSON.parse(s).find(n => /(^|-)BOT_LINKS$/.test(n.title));
+        const m = JSON.parse(s).find(n => titles.has(n.title));
         if (m) process.stdout.write(m.id);
       });' <<<"$kv_list" 2>/dev/null || true)"
   fi
   if [[ -n "$BOT_LINKS_KV_ID" ]]; then
-    echo "Using existing BOT_LINKS KV namespace ${BOT_LINKS_KV_ID}"
+    echo "Using existing Teams KV namespace ${BOT_LINKS_KV_ID}"
   else
-    echo "Creating BOT_LINKS KV namespace on this Cloudflare account"
-    kv_out="$(cd "$EDGE_DIR" && npx wrangler kv namespace create BOT_LINKS </dev/null 2>&1)" \
+    if [[ "$kv_listed" == 1 ]] && grep -q '"title": *"BOT_LINKS"' <<<"$kv_list"; then
+      echo "note: a KV namespace titled BOT_LINKS exists but is not reused (another host may own it). If it is this" \
+        "Teams install's link store, put its id in BOT_LINKS_KV_ID instead (users stay linked)." >&2
+    fi
+    echo "Creating TEAMS_BOT_LINKS KV namespace on this Cloudflare account"
+    kv_out="$(cd "$EDGE_DIR" && npx wrangler kv namespace create TEAMS_BOT_LINKS </dev/null 2>&1)" \
       || die "wrangler kv namespace create failed"
     BOT_LINKS_KV_ID="$(grep -oE '[0-9a-f]{32}' <<<"$kv_out" | head -1)"
     [[ -n "$BOT_LINKS_KV_ID" ]] || die "could not read the new KV namespace id from wrangler output"
   fi
-  if grep -qE '^[[:space:]]*BOT_LINKS_KV_ID[[:space:]]*=' "$ENV_FILE"; then
-    NEW_ID="$BOT_LINKS_KV_ID" perl -pi -e 's/^(\s*BOT_LINKS_KV_ID\s*=).*/$1$ENV{NEW_ID}/' "$ENV_FILE"
-  else
-    printf '\nBOT_LINKS_KV_ID=%s\n' "$BOT_LINKS_KV_ID" >> "$ENV_FILE"
-  fi
+  ENV_SET_VAL="$BOT_LINKS_KV_ID" env_set "$ENV_FILE" BOT_LINKS_KV_ID || die "could not write BOT_LINKS_KV_ID to apps/teams/.env"
   echo "  recorded BOT_LINKS_KV_ID in apps/teams/.env"
 elif [[ "$kv_listed" == 1 ]] && ! grep -q "\"id\": *\"${BOT_LINKS_KV_ID}\"" <<<"$kv_list"; then
   die "BOT_LINKS_KV_ID in apps/teams/.env is not a KV namespace on this Cloudflare account.

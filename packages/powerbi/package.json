@@ -1,0 +1,48 @@
+{
+  "name": "@snowflake-agents-embed/powerbi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Snowflake Inc.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "tsc && vite build",
+    "build:harness": "vite build --mode harness --outDir dist-harness --emptyOutDir",
+    "typecheck": "tsc",
+    "test": "vitest run --coverage",
+    "package": "node scripts/package-pbiviz.mjs"
+  },
+  "dependencies": {
+    "@snowflake-agents-embed/chat-core": "*",
+    "@deck.gl/core": "9.4.0",
+    "@deck.gl/geo-layers": "9.4.0",
+    "@deck.gl/layers": "9.4.0",
+    "@deck.gl/react": "9.4.0",
+    "@tanstack/react-virtual": "^3.10",
+    "highlight.js": "^11.11.1",
+    "lucide-react": "^1.55.0",
+    "maplibre-gl": "6.14.0",
+    "powerbi-visuals-utils-formattingmodel": "7.1.0",
+    "react": "^19.3",
+    "react-dom": "^19.3",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "uuid": "^14.0.3",
+    "vega-embed": "^7.3",
+    "vega-lite": "^6.5",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16",
+    "@types/react": "^19.3",
+    "@types/react-dom": "^19.3",
+    "@vitejs/plugin-react": "^6.1",
+    "@vitest/coverage-v8": "^5.0",
+    "fflate": "^0.8.2",
+    "happy-dom": "^21.0.1",
+    "powerbi-visuals-api": "5.11.1",
+    "typescript": "^5.5",
+    "vite": "^8.3"
+  }
+}

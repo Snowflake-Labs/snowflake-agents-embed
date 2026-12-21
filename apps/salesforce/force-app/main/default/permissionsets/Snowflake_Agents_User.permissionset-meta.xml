@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Snowflake Agents User</label>
+    <description>Lets a user open the Snowflake Agent Chat component and its Visualforce host page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <classAccesses><apexClass>SnowflakeAgentsController</apexClass><enabled>true</enabled></classAccesses>
+    <classAccesses><apexClass>SnowflakeAgentsConfig</apexClass><enabled>true</enabled></classAccesses>
+    <classAccesses><apexClass>SnowflakeAgentsJwt</apexClass><enabled>true</enabled></classAccesses>
+    <pageAccesses><apexPage>SnowflakeAgents</apexPage><enabled>true</enabled></pageAccesses>
+</PermissionSet>
