@@ -87,6 +87,11 @@ export interface ConversationTurn {
   citations: Citation[]
   artifacts: Artifact[]
   status: 'streaming' | 'done' | 'error'
+  /**
+   * Set only on an assistant turn that streamed in this page session (never on one rebuilt from
+   * thread history). Write-back fences auto-apply only in a live turn.
+   */
+  live?: boolean
   errorCode?: string
   errorMessage?: string
   /** Set when a reload caught this turn mid-stream and downgraded it to 'error' - drives a

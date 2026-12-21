@@ -18,7 +18,7 @@ Probe: `grep -c '^TEAMS_USERNAME=TEAMS_USERNAME' apps/teams/.env` (do not print 
 
 ### I2 — `fill-dev-secrets.sh`: `APPS_API_HOST is not set`
 
-Cause: key blank/commented; `fill-dev-secrets.sh` requires it. Fix: `APPS_API_HOST=apps-api.c1.<region>.<cloud>.app.snowflake.com`, re-run, then user reviews and applies `temp/alter-teams-secrets.sql` (gitignored) in the ingress account.
+Cause: key blank/commented; `fill-dev-secrets.sh` requires it. Fix: `APPS_API_HOST=apps-api.c1.<region>.<cloud>.app.snowflake.com`, re-run `fill-dev-secrets.sh` against the ingress account; it applies the secrets itself and deletes its temp file.
 
 ### I3 — `failed to connect to the docker API at unix:///…/docker.sock`
 
@@ -34,7 +34,7 @@ Symptoms: `You need to register a workers.dev subdomain before publishing to wor
 
 ### I15 — `set-edge-secrets.sh`: `SNOWFLAKE_PAT is not set`
 
-Fix (user runs; the secret is shown once): `ALTER USER AGENTS_TEAMS_SVC ADD PROGRAMMATIC ACCESS TOKEN <NAME> ROLE_RESTRICTION = '<role>' DAYS_TO_EXPIRY = 30;` then paste `token_secret` into `SNOWFLAKE_PAT=` (no whitespace). Never print it. Afterwards suggest removing superseded PATs with `ALTER USER … REMOVE PROGRAMMATIC ACCESS TOKEN <old>`. The same `✗ <NAME> is not set` covers every required key; in privatelink it stops instead with `NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>`. See [teams/teams-troubleshooting.md I15](../../../docs/teams/teams-troubleshooting.md#i15-set-edge-secretssh-snowflake_pat-is-not-set).
+Fix (confirm first): `bash apps/teams/scripts/mint-svc-pat.sh` (plan), then `--apply`. It mints `AGENTS_TEAMS_INGRESS_PAT` with `ROLE_RESTRICTION = 'AGENTS_TEAMS_USER'` and writes `SNOWFLAKE_PAT` and `SPCS_PAT` without printing the token; `--replace` removes and re-mints an existing one. Never print it. The same `✗ <NAME> is not set` covers every required key; in privatelink it stops instead with `NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>`. See [teams/teams-troubleshooting.md I15](../../../docs/teams/teams-troubleshooting.md#i15-set-edge-secretssh-snowflake_pat-is-not-set).
 
 ### I17 — `/api/*` 500, Cloudflare 1101, UI "Failed to list threads: 500"
 
@@ -46,7 +46,7 @@ Transient Wrangler network error. Retry; if persistent, `cd packages/teams-edge 
 
 ### I21 — `CREATE SERVICE`: `Secret ... does not exist or not authorized`
 
-Cause: `create-dev-service.sql` runs as SYSADMIN, which needs `READ` on all 12 secrets in `AGENTS_TEAMS_APP_DB.CONFIG`; an older bootstrap did not grant it. Fix (ACCOUNTADMIN): re-run `bootstrap-dev-spcs.sql` (idempotent), or `GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.<name> TO ROLE SYSADMIN` for each, then re-run the rendered `create-dev-service.sql`. See [teams/teams-troubleshooting.md I21](../../../docs/teams/teams-troubleshooting.md#i21-create-service-secret--does-not-exist-or-not-authorized).
+Cause: `create-dev-service.sql` runs as SYSADMIN, which needs `READ` on all 12 secrets in `AGENTS_TEAMS_APP_DB.CONFIG`; an older bootstrap did not grant it. Fix (ACCOUNTADMIN): re-run `bootstrap-dev-spcs.sql` (idempotent), or `GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.<name> TO ROLE SYSADMIN` for each, then re-run `deploy-spcs.sh --create --no-build`. See [teams/teams-troubleshooting.md I21](../../../docs/teams/teams-troubleshooting.md#i21-create-service-secret--does-not-exist-or-not-authorized).
 
 ### Diagnostics — Need the real edge Worker exception
 
@@ -96,7 +96,7 @@ grep -n '"resource"' packages/teams-manifest/manifest.json
 cd packages/teams-edge && npx wrangler deployments list --name <worker>   # need an active version
 ```
 
-**Fix.** Align `TAB_BASE_HOST` / `TAB_BASE_URL` with the registered URI host (or add the host with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris …`, listing every URI to keep: the flag replaces the set; needs user approval), then `set-edge-secrets.sh`, `deploy-tab.sh`, `set-bot-endpoint.sh`, update SPCS `ALLOWED_ORIGINS` and roll, `zip.sh`, re-upload in Teams. Moving off `*.pages.dev` follows the same order ([teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover)). See [teams/teams-troubleshooting.md T1](../../../docs/teams/teams-troubleshooting.md#t1-aadsts500011-and-nothing-is-here-yet).
+**Fix.** Align `TAB_BASE_HOST` / `TAB_BASE_URL` with the registered URI host (or add the host with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris …`, listing every URI to keep: the flag replaces the set; needs user approval), then `set-edge-secrets.sh`, `deploy-tab.sh`, `set-bot-endpoint.sh`, update SPCS `ALLOWED_ORIGINS` and roll, `zip.sh`, re-upload in Teams. Moving off `*.pages.dev` follows the same order ([teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover)). See [teams/teams-troubleshooting.md T1](../../../docs/teams/teams-troubleshooting.md#t1-aadsts500011-and-nothing-is-here-yet).
 
 ---
 
@@ -115,7 +115,7 @@ az ad app show --id <snowflake-resource-app-id> \
 
 Expect identifier `api://<snowflake-resource-app-id>`, scope `session:role-any`, Teams app pre-authorized. Compare `apps/teams/.env` `SNOWFLAKE_ENTRA_APP_ID` / `SNOWFLAKE_SCOPE` **shape** only — do not print secrets.
 
-**Fix.** Fix `SNOWFLAKE_ENTRA_APP_ID` in `apps/teams/.env`, then `bash apps/teams/scripts/set-edge-secrets.sh` and `bash apps/teams/scripts/deploy-tab.sh`. Set the Snowflake `SNOWFLAKE_SCOPE` secret to `api://<snowflake-resource-app-id>/session:role-any` (Path A: `fill-dev-secrets.sh`, apply `temp/alter-teams-secrets.sql`, `deploy-spcs.sh`; Native App: `CONFIGURE_OAUTH` with that same resource app, not `OBO_CLIENT_ID`, then `ROLL_SERVER_SERVICE`). A healthy exchange returns `{ edgeSession, expiresIn }`; the Snowflake token never reaches the browser.
+**Fix.** Fix `SNOWFLAKE_ENTRA_APP_ID` in `apps/teams/.env`, then `bash apps/teams/scripts/set-edge-secrets.sh` and `bash apps/teams/scripts/deploy-tab.sh`. Set the Snowflake `SNOWFLAKE_SCOPE` secret to `api://<snowflake-resource-app-id>/session:role-any` (Path A: `fill-dev-secrets.sh` (applies it), then `deploy-spcs.sh`; Native App: `CONFIGURE_OAUTH` with that same resource app, not `OBO_CLIENT_ID`, then `ROLL_SERVER_SERVICE`). A healthy exchange returns `{ edgeSession, expiresIn }`; the Snowflake token never reaches the browser.
 
 ---
 
@@ -133,9 +133,10 @@ SELECT CURRENT_ACCOUNT_NAME();   -- run on the connection that minted the PAT; c
 
 Compare that with the account in `SPCS_INGRESS_HOST` / `SPCS_BASE`. Do not print the PAT.
 
-**Fix.** In the ingress account, mint a token for the PAT user, put it in `apps/teams/.env` `SNOWFLAKE_PAT` (no whitespace), then:
+**Fix.** Re-mint against the ingress account (writes `SNOWFLAKE_PAT` and `SPCS_PAT`, never prints the token), then push and redeploy:
 
 ```bash
+bash apps/teams/scripts/mint-svc-pat.sh -c <ingress-account conn> --apply --replace
 bash apps/teams/scripts/set-edge-secrets.sh
 bash apps/teams/scripts/deploy-tab.sh
 ```
@@ -308,7 +309,7 @@ The tokenless 401 is the edge's own: with no `X-Edge-Session` it returns before 
 
 **Cause.** The edge Worker authenticates to ingress with `SPCS_PAT`. Snowflake evaluates that **PAT user's** network policy against the Cloudflare egress IP. The managed account policy is not the lever. In `privatelink` the PAT user's policy is `AGENTS_TEAMS_PL_INGRESS_POLICY` (private endpoint IDs), which replaces this one; a Cloudflare IP there means the edge was deployed without `--privatelink` or `SPCS_BASE` still points at the public ingress ([PL3](../../../docs/teams/teams-private-connectivity.md#pl3-the-private-ingress-rejects-the-edge-401-or-403)).
 
-**Fix.** Run `bash apps/teams/scripts/set-svc-network-policy.sh [-c <conn>] [--apply]` (dry run by default; skips a user that already has another user-level policy unless `--replace`). This is an explicit install step ([teams/teams-install.md 5a](../../../docs/teams/teams-install.md)), not optional: `smoke-test.sh` now fails without it. The manual equivalent: give the PAT user a user-level policy that allows Cloudflare egress. Use the published ranges (<https://www.cloudflare.com/ips-v4>) in a dedicated policy; do not use `0.0.0.0/0`. Do **not** edit `ACCOUNT_VPN_POLICY_SE` and do **not** add Cloudflare ranges to the account policy.
+**Fix.** Run `bash apps/teams/scripts/set-svc-network-policy.sh [-c <conn>] [--nat-cidr <pool NAT /24>] [--apply]` (dry run by default; targets `AGENTS_TEAMS_SVC`, never `SNOWFLAKE_USER`; keeps NAT ranges already on the policy; skips a user that already has another user-level policy unless `--replace`). This is an explicit install step ([teams/teams-install.md 5a](../../../docs/teams/teams-install.md)), not optional: `smoke-test.sh` fails without it. Finding the NAT `/24`: [docs/spcs-nat.md](../../../docs/spcs-nat.md). Never use `0.0.0.0/0`. Do **not** edit `ACCOUNT_VPN_POLICY_SE` and do **not** add Cloudflare ranges to the account policy.
 
 ```sql
 CREATE NETWORK POLICY IF NOT EXISTS AGENTS_TEAMS_INGRESS_POLICY
@@ -388,7 +389,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH
 
 **Cause.** The edge origin is not the Entra-authorized host. A new custom domain or `*.workers.dev` host fails until it is on the Entra / Teams SSO app.
 
-**Fix.** Reuse the existing `EDGE_WORKER_NAME` / `TAB_BASE_HOST`. Point wizard tab 9 (9a CDN Domain), `TAB_BASE_URL`, and the manifest at that same origin. Moving from a Pages host is the cutover in [teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover).
+**Fix.** Reuse the existing `EDGE_WORKER_NAME` / `TAB_BASE_HOST`. Point wizard tab 9 (9a CDN Domain), `TAB_BASE_URL`, and the manifest at that same origin. Moving from a Pages host is the cutover in [teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover).
 
 ---
 
@@ -400,7 +401,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH
 
 ## Legacy: `wrangler pages deploy` `Project not found` (`8000007`)
 
-Only from an old Pages-era script or runbook. `deploy-tab.sh` now runs `wrangler deploy`, and the first deploy creates the Worker, so there is no project to create. If you see this, you are running a stale command: use `deploy-tab.sh` and, for an existing `*.pages.dev` install, follow the cutover in [teams/teams-install.md § 6](../../../docs/teams/teams-install.md#6-pages-to-worker-cutover). Do not create a new Pages project.
+Only from an old Pages-era script or runbook. `deploy-tab.sh` now runs `wrangler deploy`, and the first deploy creates the Worker, so there is no project to create. If you see this, you are running a stale command: use `deploy-tab.sh` and, for an existing `*.pages.dev` install, follow the cutover in [teams/teams-install.md Appendix A](../../../docs/teams/teams-install.md#appendix-a-pages-to-worker-cutover). Do not create a new Pages project.
 
 ---
 

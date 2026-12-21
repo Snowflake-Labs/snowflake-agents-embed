@@ -72,8 +72,7 @@
     color: transparent;
     -webkit-text-fill-color: transparent;
   }
-  html[data-agents-theme="contrast"] .empty-state-headline,
-  html[data-teams-theme="contrast"] .empty-state-headline {
+  html[data-agents-theme="contrast"] .empty-state-headline {
     background-image: none;
     color: var(--hero-accent);
     -webkit-text-fill-color: currentColor;
@@ -412,6 +411,71 @@
   transition: opacity 0.15s;
 }
 .md-pre-wrap:hover .copy-code-btn { opacity: 1; }
+
+/* Inline status/error line a host message extension renders in place of a fenced block
+   (e.g. Tableau write-back actions). */
+.host-action-status,
+.host-action-error,
+.writeback-action-status,
+.writeback-action-error {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.host-action-status,
+.writeback-action-status {
+  background: var(--accent-tint-bg);
+  color: var(--accent-tint-text);
+}
+.host-action-error,
+.writeback-action-error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+/* A write-back action waiting for the user's Confirm click. */
+.writeback-action-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.writeback-action-pending {
+  display: inline-block;
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--text-subtle);
+}
+.writeback-action-prompt { flex: 1 1 260px; color: var(--text); white-space: pre-line; }
+.writeback-action-buttons { display: flex; gap: 8px; }
+.writeback-action-buttons button {
+  font: inherit;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.writeback-action-buttons .writeback-confirm {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.writeback-action-buttons .writeback-confirm:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.writeback-action-buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ── Citations ─────────────────────────────────────────────────────────── */
 .citation-list {
@@ -1017,8 +1081,7 @@
 }
 .sql-content code { font-family: inherit; color: inherit; }
 /* github-dark-dimmed's fixed colors don't respond to the contrast theme's #000 background. */
-html[data-agents-theme="contrast"] .sql-content,
-html[data-teams-theme="contrast"] .sql-content {
+html[data-agents-theme="contrast"] .sql-content {
   background: #000000;
   color: var(--text);
 }

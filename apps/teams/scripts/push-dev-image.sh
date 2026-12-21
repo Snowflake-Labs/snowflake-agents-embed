@@ -10,17 +10,14 @@
 #   bash apps/teams/scripts/push-dev-image.sh -c demo
 #   bash apps/teams/scripts/push-dev-image.sh --no-build
 #
-# This is not deploy-spcs.sh: it does not ALTER SERVICE. Run it before
-# create-dev-service.sql. After the service exists, use deploy-spcs.sh to
-# push and roll.
+# This is not deploy-spcs.sh: it does not ALTER SERVICE. deploy-spcs.sh --create
+# builds, pushes and creates the service in one step; use this script only to
+# push an image before running create-dev-service.sql by hand. After the service
+# exists, use deploy-spcs.sh to push and roll.
 
 set -euo pipefail
 
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
-step() { echo -e "\n${GREEN}▶ $*${NC}"; }
-info() { echo -e "  $*"; }
-warn() { echo -e "${YELLOW}!  $*${NC}"; }
-die()  { echo -e "${RED}✗  $*${NC}" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/log.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
@@ -33,27 +30,16 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -c|--connection) CONN="$2"; shift 2 ;;
     --no-build)      DO_BUILD=0; shift ;;
-    -h|--help)       sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help)       sed -n '4,16p' "$0"; exit 0 ;;
     *)               die "unknown argument: $1" ;;
   esac
 done
 
-# -c goes after the subcommand (snow sql -c demo, never snow -c demo sql).
-snow_sql() {
-  if [[ -n "$CONN" ]]; then
-    snow sql -c "$CONN" --enable-templating none "$@"
-  else
-    snow sql --enable-templating none "$@"
-  fi
-}
-
-snow_registry_login() {
-  if [[ -n "$CONN" ]]; then
-    snow spcs image-registry login -c "$CONN"
-  else
-    snow spcs image-registry login
-  fi
-}
+# -c goes after the subcommand (snow sql -c demo, never snow -c demo sql). Without -c, SNOWFLAKE_CONNECTION
+# from apps/teams/.env applies, else the snow default connection.
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/env.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/snow.sh"
 
 command -v docker >/dev/null || die "docker not found on PATH"
 command -v snow   >/dev/null || die "snow (Snowflake CLI) not found on PATH"

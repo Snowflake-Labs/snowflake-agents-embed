@@ -13,7 +13,6 @@ export function useTeamsTheme(): string {
 
     microsoftTeams.registerOnThemeChangeHandler((t) => {
       setTheme(t)
-      document.documentElement.setAttribute('data-teams-theme', t)
     })
   }, [])
 

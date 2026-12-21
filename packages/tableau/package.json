@@ -1,0 +1,35 @@
+{
+  "name": "@snowflake-agents-embed/tableau",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Snowflake Inc.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run --coverage",
+    "generate-trex": "node scripts/generate-trex.mjs",
+    "build:harness": "VITE_TABLEAU_AUTH_MODE=snowflake-oauth vite build --outDir dist-harness --emptyOutDir",
+    "e2e:tableau": "cd ../.. && npm run e2e:tableau",
+    "e2e:tableau:live": "cd ../.. && playwright test --config apps/tableau/e2e/playwright.config.ts --project=live"
+  },
+  "dependencies": {
+    "@snowflake-agents-embed/chat-core": "*",
+    "react": "^19.3",
+    "react-dom": "^19.3"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
+    "@types/react": "^19.3",
+    "@types/react-dom": "^19.3",
+    "@vitejs/plugin-react": "^6.1",
+    "@vitest/coverage-v8": "^5.0",
+    "happy-dom": "^21.0.1",
+    "typescript": "^5.5",
+    "vite": "^8.3"
+  }
+}

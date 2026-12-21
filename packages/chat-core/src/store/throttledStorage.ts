@@ -1,5 +1,6 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
+import { hostStorage } from '../host/storage.js'
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
 
 /**
@@ -34,7 +35,7 @@ export function throttledSessionStorage<S>(
     pending = null
     if (!p) return
     try {
-      sessionStorage.setItem(p.name, JSON.stringify(transform ? transform(p.value) : p.value))
+      hostStorage('session').setItem(p.name, JSON.stringify(transform ? transform(p.value) : p.value))
     } catch {
       // Quota exceeded, or a restricted iframe that throws on storage access. Dropping the
       // write is the right outcome either way - persistence here is a recovery nicety, and
@@ -54,7 +55,7 @@ export function throttledSessionStorage<S>(
       // a stale value. Matters for zustand's own rehydrate-then-merge path.
       if (pending?.name === name) return pending.value
       try {
-        const raw = sessionStorage.getItem(name)
+        const raw = hostStorage('session').getItem(name)
         return raw ? (JSON.parse(raw) as StorageValue<S>) : null
       } catch {
         return null
@@ -66,7 +67,7 @@ export function throttledSessionStorage<S>(
     },
     removeItem: (name) => {
       if (pending?.name === name) pending = null
-      try { sessionStorage.removeItem(name) } catch { /* see write() */ }
+      try { hostStorage('session').removeItem(name) } catch { /* see write() */ }
     },
   }
 }

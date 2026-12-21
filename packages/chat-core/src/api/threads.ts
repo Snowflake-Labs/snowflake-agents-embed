@@ -3,15 +3,16 @@
 import { throwFromResponse } from './apiError.js'
 import { getHostAdapter } from '../host/hostAdapter.js'
 import { hostFetch } from './hostFetch.js'
+import { THREAD_SOURCE_RE } from './threadSource.js'
 
 export interface ThreadSummary {
   thread_id: number
   thread_name?: string
   created_at?: string
   updated_at?: string
-  // 'cowork' = a thread this relay did not originate (native Cowork, the other embed's
-  // relay, any other origin_application), tagged by the relay's secondary-origin merge.
-  source?: 'teams' | 'sfdc' | 'cowork'
+  // Origin tag set by the relay. An open slug so a new host needs no edit here; the one the
+  // UI reacts to is THREAD_SOURCE_COWORK.
+  source?: string
 }
 
 export interface ThreadMessage {
@@ -80,7 +81,7 @@ function normalizeThreadSummary(data: Record<string, unknown>): ThreadSummary {
   const updated_at = toIsoTimestamp(data.updated_at) ?? toIsoTimestamp(data.updated_on)
   if (created_at) out.created_at = created_at
   if (updated_at) out.updated_at = updated_at
-  if (source === 'teams' || source === 'sfdc' || source === 'cowork') out.source = source
+  if (typeof source === 'string' && THREAD_SOURCE_RE.test(source)) out.source = source
   return out
 }
 

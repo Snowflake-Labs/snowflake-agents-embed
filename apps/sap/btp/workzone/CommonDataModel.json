@@ -1,0 +1,21 @@
+{
+  "_version": "3.0.0",
+  "identification": { "id": "sfagents-content", "entityType": "bundle", "title": "Snowflake Agents (Unofficial)" },
+  "payload": {
+    "catalogs": [
+      {
+        "_version": "3.0.0",
+        "identification": { "id": "sfagents-catalog", "title": "Snowflake Agents", "entityType": "catalog" },
+        "payload": { "viz": [{ "id": "sfagents-plugin-viz" }, { "id": "sfagents-card-viz" }] }
+      }
+    ],
+    "roles": [
+      {
+        "_version": "3.0.0",
+        "identification": { "id": "sfagents-role", "title": "Snowflake Agents", "entityType": "role" },
+        "payload": { "apps": [], "catalogs": [{ "id": "sfagents-catalog" }] }
+      }
+    ]
+  },
+  "_note": "Content Manager reference, not an import file the scripts apply: the plugin (sfagents.workzone.plugin) and card (sfagents.workzone.card) come from the HTML5 content provider sfagents_html5_apps_repo. Add both to a role and assign the role to the site, then assign the BTP role collection 'Snowflake Agents User'. See docs/sap/sap-install.md#11-sap-build-work-zone."
+}

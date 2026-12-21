@@ -1,5 +1,9 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
+import { importPKCS8, SignJWT } from 'jose'
+import type { AgentEntry } from './agent-ref.js'
+
 /**
  * The value Snowflake's REST APIs expect in `X-Snowflake-Authorization-Token-Type`.
  *
@@ -27,6 +31,8 @@ export type SnowflakeTokenType = 'OAUTH' | 'PROGRAMMATIC_ACCESS_TOKEN' | 'KEYPAI
 export interface SnowflakeCredential {
   readonly token: string
   readonly tokenType: SnowflakeTokenType
+  /** Narrows the deployment's agents for this caller (e.g. a tenant's list); see agentPolicyFor. */
+  readonly agentAllowList?: readonly AgentEntry[]
 }
 
 /** The single place Snowflake auth headers are built. */
@@ -85,4 +91,39 @@ export function snowflakeBase(account: string, env: NodeJS.ProcessEnv = process.
     return `https://${parseSnowflakeHost(env.SNOWFLAKE_HOST)}`
   }
   return `https://${account}.snowflakecomputing.com`
+}
+
+/**
+ * SHA-256 fingerprint of the SPKI public key, base64 — the value Snowflake
+ * expects in a key-pair JWT's iss/sub (`ACCOUNT.USER.SHA256:<fp>`).
+ */
+export function snowflakePublicKeyFingerprint(privateKeyPem: string): string {
+  const key = createPrivateKey(privateKeyPem)
+  const der = createPublicKey(key).export({ type: 'spki', format: 'der' }) as Buffer
+  return createHash('sha256').update(der).digest('base64')
+}
+
+/**
+ * Sign a Snowflake key-pair JWT in-process. Hosts that authenticate as a
+ * service account (Tableau keypair-service mode) use this instead of copying
+ * JWT construction into each backend.
+ */
+export async function signSnowflakeKeyPairJwt(opts: {
+  account: string
+  user: string
+  privateKeyPem: string
+  lifetimeS?: number
+}): Promise<string> {
+  const fp = snowflakePublicKeyFingerprint(opts.privateKeyPem)
+  const qualified = `${opts.account.toUpperCase()}.${opts.user.toUpperCase()}`
+  const key = await importPKCS8(opts.privateKeyPem, 'RS256')
+  const now = Math.floor(Date.now() / 1000)
+  const lifetime = Math.max(1, Math.min(opts.lifetimeS ?? 3600, 3600))
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+    .setIssuer(`${qualified}.SHA256:${fp}`)
+    .setSubject(qualified)
+    .setIssuedAt(now)
+    .setExpirationTime(now + lifetime)
+    .sign(key)
 }

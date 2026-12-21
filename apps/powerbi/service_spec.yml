@@ -1,0 +1,44 @@
+# CREATE SERVICE spec for powerbi-server (Path A: SPCS + edge Worker).
+# The visual never calls this endpoint directly in production: the edge Worker holds
+# the service PAT and proxies /api/* after validating the viewer's edge session.
+spec:
+  containers:
+    - name: agents-powerbi
+      image: /agents_powerbi_db/public/powerbi_image_repo/agents-powerbi:latest
+      env:
+        POWERBI_AUTH_MODE: entra-sso
+        SNOWFLAKE_ACCOUNT: <your-account>
+        FF_FILE_UPLOAD: "true"
+        FF_SKILLS: "true"
+        FF_DEEP_RESEARCH: "true"
+        FF_WEB_SEARCH: "true"
+        FF_RICH_COMPOSER: "true"
+        FF_NATIVE_STREAM_FLAGS: "false"
+        # Admin ceiling: write-back is off unless an admin opts in here.
+        POWERBI_ALLOW_SUMMARY_DATA: "true"
+        POWERBI_MAX_SUMMARY_ROWS: "500"
+        POWERBI_ALLOW_WRITEBACK: "false"
+        POWERBI_WRITEBACK_KINDS: applyFilter,clearFilter,changeParameter,selectMarks,openUrl
+      secrets:
+        - snowflakeSecret:
+            objectName: AGENTS_POWERBI_DB.CONFIG.DEFAULT_AGENT_FQN
+          secretKeyRef: secret_string
+          envVarName: DEFAULT_AGENT_FQN
+        - snowflakeSecret:
+            objectName: AGENTS_POWERBI_DB.CONFIG.AGENT_ALLOW_LIST
+          secretKeyRef: secret_string
+          envVarName: AGENT_ALLOW_LIST
+      resources:
+        requests:
+          cpu: "0.5"
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+      readinessProbe:
+        port: 3000
+        path: /healthz
+  endpoints:
+    - name: https
+      port: 3000
+      public: true

@@ -1,0 +1,16 @@
+{
+  "name": "powerbi-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test -c playwright.config.ts",
+    "test:mocked": "playwright test -c playwright.config.ts --project=mocked",
+    "test:live": "playwright test -c playwright.config.ts --project=live"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "otpauth": "^9.6.0",
+    "powerbi-client": "^2.23.1",
+    "typescript": "^5.5"
+  }
+}

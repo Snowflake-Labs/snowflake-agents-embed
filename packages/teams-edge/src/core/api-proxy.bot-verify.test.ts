@@ -12,7 +12,7 @@ vi.mock('./bot-link', async (orig) => ({
 
 import { handleApi, type ApiEnv } from './api-proxy'
 import { verifyBotRequest } from './bot-link'
-import type { EdgeRuntime } from './runtime'
+import type { EdgeRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 const BOT_JWT = 'Bearer aaa.bbb.ccc'
 const ACTIVITY = { type: 'message', from: { aadObjectId: 'o1' }, channelData: { tenant: { id: 't1' } } }

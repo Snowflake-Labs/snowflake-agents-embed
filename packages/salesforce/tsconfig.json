@@ -1,0 +1,5 @@
+{
+  "extends": "../chat-core/config/tsconfig.host.json",
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-setup.ts"]
+}

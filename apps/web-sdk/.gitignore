@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+!.env.*.example
+node_modules/
+dist/
+# dev-keygen.sh output (dev-only embedder signing key)
+.keys/
+# e2e run state
+.e2e/
+e2e/.auth/
+test-results/
+playwright-report/

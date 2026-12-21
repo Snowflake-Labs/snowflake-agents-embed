@@ -1,0 +1,68 @@
+manifest_version: 2
+
+artifacts:
+  setup_script: setup/setup.sql
+  readme: README.md
+  default_streamlit: CONFIG.SETUP_WIZARD
+  container_services:
+    images:
+      - /agents_tableau_app_db/public/na_image_repo/agents-tableau-app:latest
+
+privileges:
+  - CREATE COMPUTE POOL:
+      description: Required to run the server container on Snowpark Container Services.
+  - CREATE EXTERNAL ACCESS INTEGRATION:
+      description: Required to create the egress integration the server uses to reach Snowflake OAuth.
+  - CREATE SECURITY INTEGRATION:
+      description: Required to create the Snowflake OAuth security integration for the Tableau extension.
+  - BIND SERVICE ENDPOINT:
+      description: Required so the server's HTTPS endpoint is reachable from the Tableau edge.
+
+snowflake_database:
+  roles:
+    - CORTEX_USER:
+        description: Required for the server to call Cortex Agents on the consumer's behalf.
+
+references:
+  - DEFAULT_AGENT_FQN:
+      label: Default agent
+      description: Fully-qualified Cortex Agent name, as DATABASE.SCHEMA.AGENT_NAME
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration
+  - AGENT_ALLOW_LIST:
+      label: Agent allow-list (optional)
+      description: JSON array of {"fqn","displayName"} restricting which agents may be called.
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration
+  - TABLEAU_SHARED_SECRET:
+      label: Tableau shared secret
+      description: At least 32 characters. Sent as X-Agents-Session from the extension.
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration
+  - OAUTH_CLIENT_PRIVATE_KEY:
+      label: OAuth client private key
+      description: PKCS8 private key used to sign the Snowflake OAuth client assertion.
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration
+  - SNOWFLAKE_PRIVATE_KEY:
+      label: Key-pair service private key (optional)
+      description: Used only when TABLEAU_AUTH_MODE=keypair-service.
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration
+  - EDGE_SPCS_PAT:
+      label: Edge SPCS PAT
+      description: Ingress PAT the Tableau edge uses to call this service.
+      privileges: [READ]
+      object_type: SECRET
+      register_callback: config.register_single_reference
+      configuration_callback: config.get_configuration

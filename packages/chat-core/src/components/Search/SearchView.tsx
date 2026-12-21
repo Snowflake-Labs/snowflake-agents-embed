@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useEffect, useRef } from 'react'
 import { searchThreads } from '../../api/threads.js'
+import { THREAD_SOURCE_COWORK } from '../../api/threadSource.js'
 import { useOpenThread } from '../../hooks/useOpenThread.js'
 import type { ThreadSummary } from '../../api/threads.js'
 import { classifyError, type ClassifiedError } from '../../lib/classifyError.js'
@@ -120,7 +121,7 @@ export function SearchView({ snowflakeToken }: Props) {
                       {timestamp.label}
                     </time>
                   )}
-                  {s.source === 'cowork' && (
+                  {s.source === THREAD_SOURCE_COWORK && (
                     <span className="history-source-badge">CoWork</span>
                   )}
                 </span>

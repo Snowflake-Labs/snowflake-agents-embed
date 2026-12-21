@@ -1,0 +1,12 @@
+[
+  { "id": "sales-by-region", "ask": "What are total sales by region? Show a chart.", "expect": { "artifact": "chart" }, "rubric": "Reports total sales for each region (West, East, Central, South or similar) with plausible figures and names the largest region." },
+  { "id": "profit-by-category", "ask": "Show profit by product category as a table.", "expect": { "artifact": "table" }, "rubric": "Lists profit for each product category and identifies which category earns the most." },
+  { "id": "top-customers", "ask": "Who are the top 5 customers by sales?", "expect": { "artifact": "table" }, "rubric": "Names five customers with sales figures in descending order." },
+  { "id": "monthly-trend", "ask": "How have sales trended by year? Chart it.", "expect": { "artifact": "chart" }, "rubric": "Describes sales per year and states whether the trend rises, falls or is mixed." },
+  { "id": "worst-subcategory", "ask": "Which sub-category has the lowest profit?", "expect": {}, "rubric": "Names one sub-category as lowest profit and gives its profit, which may be negative." },
+  { "id": "discount-impact", "ask": "Does a higher discount hurt profit margin?", "expect": {}, "rubric": "Gives a data-backed yes or no on discount versus profit margin, not a generic statement." },
+  { "id": "segment-share", "ask": "What share of sales comes from each customer segment?", "expect": { "artifact": "table" }, "rubric": "Gives each segment's share of sales as percentages that sum to roughly 100." },
+  { "id": "filter-action", "ask": "Only show the West region", "expect": { "action": "filter" }, "rubric": "Confirms the dashboard is now filtered to the West region." },
+  { "id": "ship-mode", "ask": "Which ship mode is used most often?", "expect": {}, "rubric": "Names the most used ship mode with a count or share." },
+  { "id": "state-ranking", "ask": "Top 3 states by profit", "expect": {}, "rubric": "Names three states ranked by profit with figures." }
+]

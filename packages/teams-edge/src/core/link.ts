@@ -7,7 +7,7 @@
 // identity, run OBO with offline_access, and keep the refresh token encrypted in KV.
 // The browser gets back only { linked: true }.
 
-import { BodyTooLargeError, MAX_TOKEN_BODY_BYTES, readJsonCapped } from './body-limit'
+import { BodyTooLargeError, MAX_TOKEN_BODY_BYTES, readJsonCapped } from '@snowflake-agents-embed/edge-core/body-limit'
 import { createRemoteJWKSet } from 'jose'
 import {
   entraJwksUrl,
@@ -17,7 +17,7 @@ import {
 import { createSlidingWindow } from '@snowflake-agents-embed/cortex-server/http/sliding-window'
 import { consumeJti, openLinkCode, saveLink, type BotLinkEnv } from './bot-link'
 import { exchangeOnBehalfOf } from './obo'
-import { defaultRuntime, type EdgeRuntime } from './runtime'
+import { defaultRuntime, type EdgeRuntime } from '@snowflake-agents-embed/edge-core/runtime'
 
 export interface LinkEnv extends BotLinkEnv {
   AZURE_TENANT_ID: string

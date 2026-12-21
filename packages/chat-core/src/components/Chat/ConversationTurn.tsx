@@ -28,7 +28,7 @@ interface Props {
   lastUserQuestion?: string
   threadTitle?: string
   threadId?: number
-  ShareButton: ComponentType<ShareButtonSlotProps>
+  ShareButton?: ComponentType<ShareButtonSlotProps>
   onRetry?: () => void
   onRefreshThread?: () => void
   /**
@@ -77,6 +77,9 @@ function ConversationTurnImpl({
   // A pending question pauses the turn — it's not "done" (no final event arrived) but it's
   // also not actively streaming, so the cursor/typing indicator shouldn't show either.
   const isStreaming = turn.status === 'streaming' && !turn.pendingQuestion
+  // Write-back fences may auto-apply only in an answer streamed in this page session. History,
+  // a reopened thread or a refreshed one render them as chips that wait for a click.
+  const autoApplyScope = turn.role === 'assistant' && turn.live ? turn.id : undefined
 
   const verifiedQueryUsed = useMemo(() => turn.steps.some((s) => s.verifiedQueryUsed), [turn.steps])
   const streamedMarkdown = useMemo(
@@ -126,11 +129,11 @@ function ConversationTurnImpl({
           ? streamedMarkdown
             ? (
               <>
-                {streamedMarkdown.prefix ? <MarkdownMessage text={streamedMarkdown.prefix} /> : null}
-                <MarkdownMessage text={streamedMarkdown.tail} streaming />
+                {streamedMarkdown.prefix ? <MarkdownMessage text={streamedMarkdown.prefix} autoApplyScope={autoApplyScope} /> : null}
+                <MarkdownMessage text={streamedMarkdown.tail} streaming autoApplyScope={autoApplyScope} />
               </>
             )
-            : <MarkdownMessage text={turn.text} />
+            : <MarkdownMessage text={turn.text} autoApplyScope={autoApplyScope} />
           : isEditing
             ? (
               <textarea

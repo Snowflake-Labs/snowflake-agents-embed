@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Snowflake Agent Chat</masterLabel>
+    <description>Chat with a Snowflake Cortex agent, with this record as context.</description>
+    <targets>
+        <target>lightning__RecordPage</target>
+        <target>lightning__AppPage</target>
+        <target>lightning__HomePage</target>
+        <target>lightning__UtilityBar</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__AppPage,lightning__HomePage,lightning__UtilityBar">
+            <property name="agentFqn" type="String" label="Agent (DB.SCHEMA.AGENT)" description="Leave blank to use the org default."/>
+            <property name="height" type="Integer" label="Height (px)" default="640"/>
+        </targetConfig>
+        <targetConfig targets="lightning__RecordPage">
+            <property name="agentFqn" type="String" label="Agent (DB.SCHEMA.AGENT)" description="Leave blank to use the org default."/>
+            <property name="height" type="Integer" label="Height (px)" default="640"/>
+            <property name="contextFields" type="String" label="Context fields" description="Comma-separated API names the agent may see, for example Name,Industry,AnnualRevenue. Empty sends none. Field-level security applies."/>
+            <property name="allowWriteback" type="Boolean" label="Allow actions" default="false" description="Let the agent navigate, update this record or create tasks. Navigation runs on its own; updates, tasks and links wait for the user to click Confirm."/>
+            <property name="writebackKinds" type="String" label="Allowed actions" default="navigateToRecord,navigateToList,openUrl" description="Comma-separated: navigateToRecord, navigateToList, openUrl, updateField, createTask. Also capped by the server admin ceiling."/>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

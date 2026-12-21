@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+!.env.*.example
+.e2e/
+forge/manifest.yml
+forge/static/

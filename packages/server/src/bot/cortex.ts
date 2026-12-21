@@ -1,12 +1,14 @@
 // Copyright 2026 Snowflake Inc.
 // SPDX-License-Identifier: Apache-2.0
-import { buildAgentRunUrl, type CortexAgentRef } from '@snowflake-agents-embed/cortex-server/snowflake/agent-ref'
+import type { CortexAgentRef } from '@snowflake-agents-embed/cortex-server/snowflake/agent-ref'
 import { parseSseStream, type AgentEvent } from '@snowflake-agents-embed/chat-core/api/sseParser'
+import type { SnowflakeTokenType } from '@snowflake-agents-embed/cortex-server/snowflake/credential'
 import {
-  snowflakeBase,
-  snowflakeHeaders,
-  type SnowflakeTokenType,
-} from '@snowflake-agents-embed/cortex-server/snowflake/credential'
+  agentRunRequest,
+  cortexThreadsUrl,
+  createThreadRequest,
+  threadIdFrom,
+} from '@snowflake-agents-embed/cortex-server/snowflake/cortex-client'
 
 export type { CortexAgentRef, AgentEvent }
 
@@ -31,27 +33,21 @@ export interface CortexAgentOptions {
  */
 export async function* streamCortexAgent(opts: CortexAgentOptions): AsyncGenerator<AgentEvent> {
   const { query, snowflakeToken, snowflakeAccount, tokenType = 'OAUTH', timeoutMs = 55000 } = opts
-  const url = buildAgentRunUrl(snowflakeAccount, opts.agent)
+  // With no thread, omit both: Cortex rejects `0` as a reference to a nonexistent thread. With a
+  // thread, parent_message_id is required (400 "cannot be null"), and 0 means the first message
+  // of a freshly created thread.
+  const run = agentRunRequest(snowflakeAccount, opts.agent, { token: snowflakeToken, tokenType }, {
+    ...(opts.threadId
+      ? { thread_id: opts.threadId, parent_message_id: opts.parentMessageId ?? 0 }
+      : opts.parentMessageId ? { parent_message_id: opts.parentMessageId } : {}),
+    messages: [{ role: 'user', content: [{ type: 'text', text: query }] }],
+  })
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: snowflakeHeaders({ token: snowflakeToken, tokenType }, 'text/event-stream'),
-      body: JSON.stringify({
-        // With no thread, omit both: Cortex rejects `0` as a reference to a nonexistent
-        // thread. With a thread, parent_message_id is required (400 "cannot be null"), and
-        // 0 means the first message of a freshly created thread.
-        ...(opts.threadId
-          ? { thread_id: opts.threadId, parent_message_id: opts.parentMessageId ?? 0 }
-          : opts.parentMessageId ? { parent_message_id: opts.parentMessageId } : {}),
-        messages: [{ role: 'user', content: [{ type: 'text', text: query }] }],
-        stream: true,
-      }),
-    })
+    const res = await fetch(run.url, { ...run.init, signal: controller.signal })
     if (!res.ok) throw new Error(`Cortex Agents API error: ${res.status}`)
     yield* parseSseStream(res)
   } finally {
@@ -72,19 +68,15 @@ export async function createCortexThread(opts: {
 }): Promise<number | undefined> {
   const { snowflakeToken, snowflakeAccount, tokenType = 'OAUTH', originApp } = opts
   try {
-    const res = await fetch(`${snowflakeBase(snowflakeAccount)}/api/v2/cortex/threads`, {
-      method: 'POST',
+    const res = await fetch(cortexThreadsUrl(snowflakeAccount), {
+      ...createThreadRequest({ token: snowflakeToken, tokenType }, originApp),
       signal: AbortSignal.timeout(10000),
-      headers: snowflakeHeaders({ token: snowflakeToken, tokenType }),
-      body: JSON.stringify({ origin_application: originApp }),
     })
     if (!res.ok) {
       console.warn(`[bot] create thread failed: ${res.status}`)
       return undefined
     }
-    const data = (await res.json()) as { thread_id?: unknown; id?: unknown }
-    const id = Number(data.thread_id ?? data.id)
-    return Number.isSafeInteger(id) && id > 0 ? id : undefined
+    return threadIdFrom(await res.json())
   } catch (e: unknown) {
     console.warn(`[bot] create thread failed: ${e instanceof Error ? e.message : String(e)}`)
     return undefined

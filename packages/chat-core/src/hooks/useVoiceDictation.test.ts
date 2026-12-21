@@ -166,8 +166,8 @@ describe('useVoiceDictation', () => {
     expect(result.current.error).toMatch(/microphone access is blocked — allow it in your browser/i)
   })
 
-  it('reports unsupported when running under a Teams host, even with a SpeechRecognition constructor present', () => {
-    setHostAdapter({ ...DEFAULT_ADAPTER, platform: 'teams' })
+  it('reports unsupported when the host sets dictationBlocked, even with a SpeechRecognition constructor present', () => {
+    setHostAdapter({ ...DEFAULT_ADAPTER, platform: 'any-host', dictationBlocked: true })
     const { ctor } = stubRecognitionCtor()
     const { result } = renderHook(() => useVoiceDictation(vi.fn()))
     expect(result.current.supported).toBe(false)
@@ -177,15 +177,11 @@ describe('useVoiceDictation', () => {
     expect(ctor).not.toHaveBeenCalled()
   })
 
-  it('reports unsupported when running under a Tableau host, even with a SpeechRecognition constructor present', () => {
-    setHostAdapter({ ...DEFAULT_ADAPTER, platform: 'tableau' })
-    const { ctor } = stubRecognitionCtor()
+  it('does not block dictation by platform name alone', () => {
+    setHostAdapter({ ...DEFAULT_ADAPTER, platform: 'teams' })
+    stubRecognitionCtor()
     const { result } = renderHook(() => useVoiceDictation(vi.fn()))
-    expect(result.current.supported).toBe(false)
-
-    act(() => { result.current.start() })
-    expect(result.current.listening).toBe(false)
-    expect(ctor).not.toHaveBeenCalled()
+    expect(result.current.supported).toBe(true)
   })
 
   it('surfaces a network error as unavailable-in-this-client', () => {

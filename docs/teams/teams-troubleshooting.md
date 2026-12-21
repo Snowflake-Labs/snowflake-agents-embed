@@ -8,13 +8,13 @@ Failures you can hit while installing or using Snowflake Agents for Teams (Unoff
 - Every `/api/*` call except `/token/exchange` needs a valid `X-Edge-Session`; the proxy then attaches `SPCS_PAT`.
 - `/token/exchange` needs a real Entra token in `entraToken` (Teams SSO), and is limited to 30/min per IP and 10/min per identity (429 with `Retry-After`).
 
-So the edge probe in [teams-install.md § 4](teams-install.md#4-verify) gets the edge's own `401`, and scripts that omit `Origin` or `entraToken` fail with `Forbidden origin`; see [T11](#t11-forbidden-origin-on-api) and [T12](#t12-429-too-many-requests-on-tokenexchange).
+So the edge probe in [teams-install.md § 7](teams-install.md#7-verify) gets the edge's own `401`, and scripts that omit `Origin` or `entraToken` fail with `Forbidden origin`; see [T11](#t11-forbidden-origin-on-api) and [T12](#t12-429-too-many-requests-on-tokenexchange).
 
 ## How to read this section
 
 Errors are grouped by when you hit them, and numbered in the order you usually see them:
 
-- [4.1 During install: script and deploy errors](#41-during-install-script-and-deploy-errors) (**I1 to I21**): a script, deploy or SQL step fails before you can open the tab.
+- [4.1 During install: script and deploy errors](#41-during-install-script-and-deploy-errors) (**I1 to I25**): a script, deploy or SQL step fails before you can open the tab.
 - [4.2 After install: errors in the tab](#42-after-install-errors-in-the-tab) (**T1 to T14**): the tab loads, but sign-in, the agent list or a chat fails.
 - [4.3 Diagnostics (not errors)](#43-diagnostics-not-errors): how to see the real error when the cause is not obvious
 - [7.7 Private connectivity failures](teams-private-connectivity.md#77-private-connectivity-failures) (**PL1 to PL6**): only in `hybrid` and `privatelink`
@@ -52,7 +52,7 @@ These happen while you run the [install](teams-install.md#2-install-standalone-s
 
 **Cause.** The key is blank or commented out in `apps/teams/.env`. `fill-dev-secrets.sh` requires it.
 
-**Fix.** Set `APPS_API_HOST=apps-api.c1.<region>.<cloud>.app.snowflake.com` for your account's region, then re-run `bash apps/teams/scripts/fill-dev-secrets.sh`. It writes `temp/alter-teams-secrets.sql`; review it and run it in the account that hosts the service.
+**Fix.** Set `APPS_API_HOST=apps-api.c1.<region>.<cloud>.app.snowflake.com` for your account's region, then re-run `bash apps/teams/scripts/fill-dev-secrets.sh` against the account that hosts the service (`-c <conn>`). It applies the secrets itself and deletes its temp file.
 
 ### I3. Docker daemon not running
 
@@ -128,7 +128,7 @@ These happen while you run the [install](teams-install.md#2-install-standalone-s
 
 **Cause.** The grants ran before `CREATE SERVICE`.
 
-**Fix.** Push `:latest` to `IMAGE_REPO` ([I7](#i7-397012-image--not-found)), then `snow sql -f apps/teams/scripts/create-dev-service.sql`.
+**Fix.** Create the service first: `bash apps/teams/scripts/deploy-spcs.sh --create` builds and pushes `:latest` to `IMAGE_REPO`, creates the service and runs the grants ([I7](#i7-397012-image--not-found) if the push fails).
 
 ### I12. Service `FAILED`: `Missing required environment variable: ALLOWED_ORIGINS`
 
@@ -172,14 +172,12 @@ These happen while you run the [install](teams-install.md#2-install-standalone-s
 
 **Cause.** The ingress PAT was never minted or pasted into `apps/teams/.env`. The edge Worker uses it as `SPCS_PAT` to authenticate to the SPCS ingress. The same `✗ <NAME> is not set` message covers every value the script requires (`AZURE_TENANT_ID`, `BOT_APP_ID`, `OBO_*`, `SNOWFLAKE_ENTRA_APP_ID`, `TAB_BASE_HOST`); in `privatelink` it stops instead with `NETWORK_MODE=privatelink needs SPCS_BASE=https://<privatelink_ingress_url>` ([§ 7.6](teams-private-connectivity.md#76-edge-in-privatelink-workers-vpc)).
 
-**Fix.** Mint a PAT for the service user (the secret is shown **once**):
+**Fix.** Mint it with the script, which sets `ROLE_RESTRICTION = 'AGENTS_TEAMS_USER'` and writes the token to `SNOWFLAKE_PAT` and `SPCS_PAT` in `apps/teams/.env` without printing it, then re-run `set-edge-secrets.sh`:
 
-```sql
-ALTER USER AGENTS_TEAMS_SVC ADD PROGRAMMATIC ACCESS TOKEN AGENTS_TEAMS_INGRESS_PAT_<YYYYMMDD>
-  ROLE_RESTRICTION = '<role that holds APP_PUBLIC>' DAYS_TO_EXPIRY = 90;
+```bash
+bash apps/teams/scripts/mint-svc-pat.sh [-c <conn>]            # plan
+bash apps/teams/scripts/mint-svc-pat.sh [-c <conn>] --apply    # --replace to remove and re-mint an existing token
 ```
-
-Paste the `token_secret` into `SNOWFLAKE_PAT=` in `apps/teams/.env` (no whitespace, no quotes) and re-run the script. Once the new PAT works, drop the superseded one with `ALTER USER AGENTS_TEAMS_SVC REMOVE PROGRAMMATIC ACCESS TOKEN <old_name>`.
 
 ### I16. `deploy-tab.sh` fails with a DNS / network error
 
@@ -203,7 +201,7 @@ Paste the `token_secret` into `SNOWFLAKE_PAT=` in `apps/teams/.env` (no whitespa
 2. Set `SPCS_INGRESS_HOST=<that host, no scheme>` in `apps/teams/.env` (in `privatelink`, set `SPCS_BASE=https://<privatelink_ingress_url>` instead).
 3. `bash apps/teams/scripts/set-edge-secrets.sh`, then `bash apps/teams/scripts/deploy-tab.sh`.
 
-**Verify.** Reload the tab. In the browser network panel `GET /api/threads?page_size=20` is 200, and the agent list loads. The edge probe in [teams-install.md § 4](teams-install.md#4-verify) cannot show this fix: it returns `401` before the proxy builds the upstream URL, so it passes even with a placeholder `SPCS_BASE`.
+**Verify.** Reload the tab. In the browser network panel `GET /api/threads?page_size=20` is 200, and the agent list loads. The edge probe in [teams-install.md § 7](teams-install.md#7-verify) cannot show this fix: it returns `401` before the proxy builds the upstream URL, so it passes even with a placeholder `SPCS_BASE`.
 
 ### I18. `set-bot-endpoint.sh`: could not resolve Bot Service
 
@@ -229,19 +227,61 @@ Paste the `token_secret` into `SNOWFLAKE_PAT=` in `apps/teams/.env` (no whitespa
 
 **Fix.** `bash apps/teams/scripts/create-bot.sh` shows whether the bot exists and the Teams channel is on; add `--apply` to create what is missing. `smoke-test.sh` has a Bot check. If you only want the tab, build a tab-only package instead of a bot.
 
+**Note.** `smoke-test.sh` reads Entra and the bot through `az`, which sees only its signed-in tenant. When `az account show` is in another tenant than `AZURE_TENANT_ID`, the Entra and Bot checks print `SKIP` with the `az login --tenant` command to run; they are not evidence that the app or bot is missing.
+
 ### I21. `CREATE SERVICE`: Secret ... does not exist or not authorized
 
-**Symptom.** `create-dev-service.sql` fails as SYSADMIN with `Secret 'AGENTS_TEAMS_APP_DB.CONFIG.<NAME>' does not exist or not authorized`, although the secret exists.
+**Symptom.** `deploy-spcs.sh --create` (which runs `create-dev-service.sql` as SYSADMIN) fails with `Secret 'AGENTS_TEAMS_APP_DB.CONFIG.<NAME>' does not exist or not authorized`, although the secret exists.
 
 **Cause.** `CREATE SERVICE` checks that the owner role can read every secret the spec references, and SYSADMIN had no `READ` on them. The bootstrap now grants `READ` on all 12 secrets to SYSADMIN; an account bootstrapped before that was added lacks the grants.
 
-**Fix.** Re-run the bootstrap (it is idempotent), or grant by hand as ACCOUNTADMIN for each of the 12 secrets, then re-run `create-dev-service.sql`:
+**Fix.** Re-run the bootstrap (it is idempotent), or grant by hand as ACCOUNTADMIN for each of the 12 secrets, then re-run `deploy-spcs.sh --create --no-build`:
 
 ```sql
 GRANT READ ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.<SECRET_NAME> TO ROLE SYSADMIN;
 ```
 
 **Verify.** `SHOW GRANTS ON SECRET AGENTS_TEAMS_APP_DB.CONFIG.BOT_APP_ID` lists `READ` for `SYSADMIN`.
+
+### I22. `fill-dev-secrets.sh` with a pinned role: "Allowed Roles List and Blocked Roles List cannot be set simultaneously"
+
+**Symptom.** With `SNOWFLAKE_OAUTH_ROLE` set, applying fails with `003521 (22023): ... Allowed Roles List and Blocked Roles List cannot be set simultaneously`. By hand, `ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH UNSET EXTERNAL_OAUTH_BLOCKED_ROLES_LIST` fails with `Cannot unset property`.
+
+**Cause.** A script from before this fix set the allowed list next to the integration's existing blocked list. Snowflake refuses two non-empty lists and refuses UNSET of the blocked list.
+
+**Fix.** Update the repo and re-run `fill-dev-secrets.sh`: with a pinned role it sets `EXTERNAL_OAUTH_BLOCKED_ROLES_LIST = ()` and the allowed list in one statement (role-any does the reverse). Then `ALTER SERVICE AGENTS_TEAMS_APP_DB.PUBLIC.AGENTS_TEAMS SUSPEND` and `RESUME`, so the container rereads `SNOWFLAKE_SCOPE`.
+
+**Verify.** `DESC SECURITY INTEGRATION CORTEX_TEAMS_OAUTH` shows `EXTERNAL_OAUTH_ALLOWED_ROLES_LIST` = the role, an empty blocked list and `EXTERNAL_OAUTH_ANY_ROLE_MODE` = `DISABLE`; `bash apps/teams/scripts/check-role-pin.sh` passes.
+
+### I23. `az ad app show`: "Continuous access evaluation resulted in challenge ... TokenIssuedBeforeRevocationTimestamp"
+
+**Symptom.** `az login --tenant <AZURE_TENANT_ID>` succeeds, but `smoke-test.sh` and `check-role-pin.sh` SKIP every Entra check, and `az ad app show` prints this error.
+
+**Cause.** The tenant revoked the user's sessions (a password reset, a sign-in risk event, an admin revoke). A plain `az login` refreshes the Azure management token only; the cached Microsoft Graph token was issued before the revocation.
+
+**Fix.** `az login --tenant <AZURE_TENANT_ID> --scope https://graph.microsoft.com//.default`. If the error remains, `az account clear` first. The same revocation makes the Teams e2e setup stop at an Authenticator number-match prompt: run that project once with `--headed` and approve it.
+
+**Verify.** `az ad app show --id <SNOWFLAKE_ENTRA_APP_ID> --query api.requestedAccessTokenVersion -o tsv` prints `2`.
+
+### I24. Pinned role: "Role '<X>' specified in the connect string is not granted to this user"
+
+**Symptom.** After pinning `SNOWFLAKE_OAUTH_ROLE`, the agent list loads but threads and chats fail: `/api/threads` and `/api/agent/run` return 400, and the service log shows `Upstream 400: Role '<X>' specified in the connect string is not granted to this user, or is not permitted for the credentials being used`, where `<X>` is the user's `DEFAULT_ROLE`, not the pinned role.
+
+**Cause.** Same as [I25](#i25-pinned-role-390317-the-role-requested-in-the-connection-or-the-default-role-is-not-listed-in-the-access-token): those calls run as the user's `DEFAULT_ROLE`. This wording appears when the token also lists that role, because the OBO app is pre-authorized for a second `session:role:<X>` scope (often one from an earlier install), and `EXTERNAL_OAUTH_ALLOWED_ROLES_LIST` refuses it.
+
+**Fix.** Set the user's `DEFAULT_ROLE` to the pinned role (I25). Also, in the Snowflake Entra app, open **Expose an API > Authorized client applications**, edit the OBO app (`OBO_CLIENT_ID`) and leave only `session:role:<SNOWFLAKE_OAUTH_ROLE>` and `session:role-any` (which any-role mode `DISABLE` ignores).
+
+**Verify.** `bash apps/teams/scripts/check-role-pin.sh` shows no WARN about another pre-authorized role, the `DEFAULT_ROLE` check is ok, and after one chat the queries ran only as the pinned role.
+
+### I25. Pinned role: 390317 "The role requested in the connection or the default role ... is not listed in the Access Token"
+
+**Symptom.** With `SNOWFLAKE_OAUTH_ROLE` set and the OBO app pre-authorized for that role alone, the agent list loads but threads and chats fail: `/api/threads` and `/api/agent/run` return 400, and the service log shows `390317 ... the default role if none was requested in the connection ('<X>') is not listed in the Access Token or was filtered`.
+
+**Cause.** The Cortex threads and `agent:run` REST calls carry no role (Snowflake ignores an `X-Snowflake-Role` header; only the SQL API takes a `role` field), so Snowflake uses the user's `DEFAULT_ROLE`. With `EXTERNAL_OAUTH_ANY_ROLE_MODE = 'DISABLE'` that role must be in the token's scope, and it is not.
+
+**Fix.** Set the pinned role as each Teams user's default, as ACCOUNTADMIN or USERADMIN: `ALTER USER "<login>" SET DEFAULT_ROLE = AGENTS_TEAMS_USER;` (the user must already hold the role). For many users, set it when you create them or provision them through SCIM.
+
+**Verify.** `bash apps/teams/scripts/check-role-pin.sh` reports `<user>'s DEFAULT_ROLE is AGENTS_TEAMS_USER`, and after one chat, that the user's queries ran only as that role.
 
 ## 4.2 After install: errors in the tab
 
@@ -251,11 +291,11 @@ The tab is reachable, but something fails once a user signs in or chats. A fresh
 
 **Symptom.** Teams sign-in fails with `AADSTS500011` (resource principal `api://<host>/<id>` not found), or the tab shows Cloudflare "Nothing is here yet".
 
-![Cloudflare Pages: Nothing is here yet](../images/error-nothing-here.png)
+![Cloudflare Pages: Nothing is here yet](images/error-nothing-here.png)
 
 **Cause.** The manifest asks Entra for `api://<TAB_BASE_HOST>/<id>`, but the Entra Application ID URI uses a different host, and/or nothing is deployed at `TAB_BASE_HOST`. "Nothing is here yet" is what a legacy `*.pages.dev` project with no **Production** deployment shows. On a Worker host the equivalent is a Cloudflare 404 or 1042 until the first `deploy-tab.sh`.
 
-**Fix.** Make `TAB_BASE_HOST` / `TAB_BASE_URL` match the registered host (`az ad app show --id <OBO_CLIENT_ID> --query identifierUris`), or add the new host to the registration with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris api://<TAB_BASE_HOST>/<OBO_CLIENT_ID>` (list every URI you want to keep: the flag replaces the set). Then run `set-edge-secrets.sh` and `deploy-tab.sh`, `set-bot-endpoint.sh`, update `ALLOWED_ORIGINS` and roll the service, then `zip.sh` and re-upload the app. Moving off `*.pages.dev` follows the same order; see [§ 6](teams-install.md#6-pages-to-worker-cutover).
+**Fix.** Make `TAB_BASE_HOST` / `TAB_BASE_URL` match the registered host (`az ad app show --id <OBO_CLIENT_ID> --query identifierUris`), or add the new host to the registration with `az ad app update --id <OBO_CLIENT_ID> --identifier-uris api://<TAB_BASE_HOST>/<OBO_CLIENT_ID>` (list every URI you want to keep: the flag replaces the set). Then run `set-edge-secrets.sh` and `deploy-tab.sh`, `set-bot-endpoint.sh`, update `ALLOWED_ORIGINS` and roll the service, then `zip.sh` and re-upload the app. Moving off `*.pages.dev` follows the same order; see [Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover).
 
 ### T2. Personal tab "Couldn't sign you in"
 
@@ -263,7 +303,7 @@ The tab is reachable, but something fails once a user signs in or chats. A fresh
 
 **Cause.** The edge origin is not the Entra-authorized host.
 
-**Fix.** Reuse the existing Worker (`EDGE_WORKER_NAME`) and `TAB_BASE_HOST`. Do not point the tab at a new custom domain or `*.workers.dev` host until that host is on the Entra app ([§ 6](teams-install.md#6-pages-to-worker-cutover) step 1). Keep `TAB_BASE_URL` and the manifest on that same origin.
+**Fix.** Reuse the existing Worker (`EDGE_WORKER_NAME`) and `TAB_BASE_HOST`. Do not point the tab at a new custom domain or `*.workers.dev` host until that host is on the Entra app ([Appendix A](teams-install.md#appendix-a-pages-to-worker-cutover) step 1). Keep `TAB_BASE_URL` and the manifest on that same origin.
 
 ### T3. Token exchange fails with AADSTS65005
 
@@ -295,8 +335,7 @@ bash apps/teams/scripts/deploy-tab.sh      # secret bulk alone leaves warm isola
 Then re-apply the Snowflake side (it updates the `SNOWFLAKE_SCOPE` secret and the `CORTEX_TEAMS_OAUTH` audience) and roll the service:
 
 ```bash
-bash apps/teams/scripts/fill-dev-secrets.sh
-snow sql --silent --enable-templating none -f temp/alter-teams-secrets.sql
+bash apps/teams/scripts/fill-dev-secrets.sh   # applies the secrets and the integration change
 bash apps/teams/scripts/deploy-spcs.sh
 ```
 
@@ -310,19 +349,14 @@ Pointing `CORTEX_TEAMS_OAUTH` at the bot's app id does not cause 65005; it fails
 
 **Symptom.** The tab shows "Programmatic access token is invalid." The edge's `/api/*` fails at the ingress and nothing reaches the container.
 
-![Teams tab: Programmatic access token is invalid](../images/error-pat.png)
+![Teams tab: Programmatic access token is invalid](images/error-pat.png)
 
 **Cause.** `SPCS_PAT` was minted in a different Snowflake account from the one hosting the SPCS ingress (easy when several `snow` connections exist). Ingress rejects it before the app runs. A whitespace-wrapped PAT is a different failure; see the `FAULT` result in [T6](#t6-api-fails-at-the-edge-or-the-ingress).
 
-**Fix.** In the ingress account, mint a token for the ingress user, put it in `apps/teams/.env` `SNOWFLAKE_PAT` (no whitespace), then push it to the Worker and redeploy:
-
-```sql
-SELECT CURRENT_ACCOUNT_NAME();
-ALTER USER <pat-user> ADD PROGRAMMATIC ACCESS TOKEN AGENTS_TEAMS_INGRESS_PAT
-  ROLE_RESTRICTION = 'AGENTS_TEAMS_USER' DAYS_TO_EXPIRY = 90;   -- value is shown once
-```
+**Fix.** Re-mint the token against the ingress account (`SNOWFLAKE_ACCOUNT` in `apps/teams/.env`; check `SELECT CURRENT_ACCOUNT_NAME();` on that connection), then push it to the Worker and redeploy:
 
 ```bash
+bash apps/teams/scripts/mint-svc-pat.sh -c <ingress-account conn> --apply --replace
 bash apps/teams/scripts/set-edge-secrets.sh
 bash apps/teams/scripts/deploy-tab.sh
 ```
@@ -343,7 +377,7 @@ SHOW USER PROGRAMMATIC ACCESS TOKENS FOR USER "<pat-user>";   -- use the ACTIVE 
 
 ### T6. `/api/*` fails at the edge or the ingress
 
-**Symptom.** The edge probe in [teams-install.md § 4](teams-install.md#4-verify) returns something other than `401 {"error":"Unauthorized"}`, or the tab's own `/api/*` requests fail in the browser network panel. The probe stops at the edge, so it can return only the **probe** rows. The **tab** rows come from requests that carry an edge session and reach the ingress; a direct PAT request also reaches the ingress, from any host the PAT user's network policy allows. Match the result:
+**Symptom.** The edge probe in [teams-install.md § 7](teams-install.md#7-verify) returns something other than `401 {"error":"Unauthorized"}`, or the tab's own `/api/*` requests fail in the browser network panel. The probe stops at the edge, so it can return only the **probe** rows. The **tab** rows come from requests that carry an edge session and reach the ingress; a direct PAT request also reaches the ingress, from any host the PAT user's network policy allows. Match the result:
 
 | Result                                                                                              | Seen on    | Cause                                                                                                                                                                        | Fix                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -369,23 +403,15 @@ A single `net::ERR_CONNECTION_RESET` on `/api/agent/run` was seen once and clear
 
 **Symptom.** The Teams tab shows "Incoming request with IP/Token is not allowed to access Snowflake". `/api/*` is 401 with `Incoming request with IP/Token <public-ip> is not allowed`, and the IP is a Cloudflare edge range (`104.16/13`, `172.64/13`, `162.158/15`, …), not the SPCS NAT and not `10.x`.
 
-![Teams tab: Incoming request with IP/Token is not allowed to access Snowflake](../images/error-network-policy.png)
+![Teams tab: Incoming request with IP/Token is not allowed to access Snowflake](images/error-network-policy.png)
 
 **Cause.** The edge Worker reaches the ingress with `SPCS_PAT`, so Snowflake checks the **PAT user's** network policy against a Cloudflare edge IP. The account policy has no Cloudflare ranges. The managed account policy is not the lever: do not edit `ACCOUNT_VPN_POLICY_SE` and do not add Cloudflare ranges to the account policy.
 
-**Fix.** This is install step 5a; run it if it was skipped. The script prints the SQL by default and runs it with `--apply`; it leaves a user that already has a different user-level policy alone unless `--replace`, and never touches account-level policies:
+**Fix.** This is install step 5a; run it if it was skipped. The script attaches `AGENTS_TEAMS_INGRESS_POLICY` (the current [Cloudflare IPv4 ranges](https://www.cloudflare.com/ips-v4) plus each `--nat-cidr`) to `AGENTS_TEAMS_SVC`, never to `SNOWFLAKE_USER` (`--user` takes another `AGENTS_TEAMS_*` user). It prints the SQL by default and runs it with `--apply`; re-runs keep the NAT ranges already on the policy; it leaves a user that already has a different user-level policy alone unless `--replace`, and never touches account-level policies. Add the pool NAT `/24` with `--nat-cidr` ([Find the NAT range](../spcs-nat.md#find-the-nat-range)) so the same user can also reach Cortex:
 
 ```bash
-bash apps/teams/scripts/set-svc-network-policy.sh [-c <snow connection>]            # dry run
-bash apps/teams/scripts/set-svc-network-policy.sh [-c <snow connection>] --apply
-```
-
-Or do it by hand. Use the current IPv4 list from [https://www.cloudflare.com/ips-v4](https://www.cloudflare.com/ips-v4) (do not use `0.0.0.0/0`; the policy must stay restricted):
-
-```sql
-CREATE NETWORK POLICY IF NOT EXISTS AGENTS_TEAMS_INGRESS_POLICY
-  ALLOWED_IP_LIST = ('173.245.48.0/20', '103.21.244.0/22' /* …paste the rest of ips-v4 */);
-ALTER USER <pat-user> SET NETWORK_POLICY = AGENTS_TEAMS_INGRESS_POLICY;
+bash apps/teams/scripts/set-svc-network-policy.sh [-c <snow connection>] [--nat-cidr <pool NAT /24>]            # dry run
+bash apps/teams/scripts/set-svc-network-policy.sh [-c <snow connection>] [--nat-cidr <pool NAT /24>] --apply
 ```
 
 Also confirm that the Worker's `SPCS_PAT` is that user's **ACTIVE** token ([T5](#t5-token-expired-at-the-ingress)) and redeploy.
@@ -398,11 +424,11 @@ This policy is for `public` and `hybrid`. In `privatelink` the edge reaches the 
 
 **Symptom.** The tab banner reads "Your Snowflake account's network policy is blocking this connection". The upstream error is `390422` on `/api/agent/run` or `/api/threads`.
 
-![Teams tab: Your Snowflake account's network policy is blocking this connection](../images/error-account-network-policy.png)
+![Teams tab: Your Snowflake account's network policy is blocking this connection](images/error-account-network-policy.png)
 
 **Cause.** The chat reaches the service, but the service's call to Cortex comes from the compute pool's public NAT range, which the account policy does not allow. The range differs by region, so do not copy one from another account. This is the SPCS → Cortex hop, not the Cloudflare → ingress hop ([T7](#t7-cloudflare-ip-is-not-allowed-to-access-snowflake)).
 
-**Fix.** Read the blocked IP, then attach a scoped policy to the OAuth integration:
+**Fix.** Read the blocked IP ([Find the NAT range](../spcs-nat.md#find-the-nat-range) shows the `LOGIN_HISTORY` and service-log queries), then attach a scoped policy to the OAuth integration. Per-user tokens are checked against the integration's policy, so `set-svc-network-policy.sh --nat-cidr` (the service user's policy) does not fix this hop:
 
 ```sql
 SELECT event_timestamp, client_ip, error_message
@@ -426,7 +452,7 @@ In `hybrid` and `privatelink` the internal route is intentional (`SNOWFLAKE_HOST
 
 **Symptom.** The tab banner reads "You do not have access to that resource". `POST /api/threads` returns 401 `agent_forbidden` (upstream `390303` or `null`).
 
-![Teams tab: You do not have access to that resource](../images/error-you-do-not-have-access.png)
+![Teams tab: You do not have access to that resource](images/error-you-do-not-have-access.png)
 
 **Cause.** The tab shows `agent_forbidden` for **any** upstream 401/403 (only Snowflake `390422` becomes a network-policy error), so the banner alone does not tell you why. Read the container log first ([Reading the SPCS container log](#reading-the-spcs-container-log)). `CORTEX_TEAMS_OAUTH` could not map the token to a user, for one of two independent reasons:
 
@@ -455,7 +481,7 @@ Reload the tab (no sideload required). If chat then works but a tool is "unavail
 
 **Symptom.** The agent streams a reply, then says a tool (for the test agent, "Superstore Analyst") is not available. There is no error banner, so an HTTP-status check passes.
 
-![Teams tab: the agent reports the Superstore Analyst tool is not available](../images/error-rbac.png)
+![Teams tab: the agent reports the Superstore Analyst tool is not available](images/error-rbac.png)
 
 **Cause.** Sign-in and the agent now work, but the user's **default role** lacks a grant the agent's tools need (semantic view and its tables, search service, functions, warehouse, `SNOWFLAKE.CORTEX_USER`), or the user has no default warehouse. Cortex silently drops tools the caller cannot use, so the agent answers that the tool is unavailable instead of failing.
 

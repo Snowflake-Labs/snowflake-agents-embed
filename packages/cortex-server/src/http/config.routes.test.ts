@@ -51,6 +51,19 @@ describe('GET /api/config', () => {
     })
   })
 
+  it('merges hostPublicConfig when the host supplies extra fields', async () => {
+    const app = new Hono()
+    registerConfigRoutes(app, {
+      ...DEPS,
+      config: { ...DEPS.config, hostPublicConfig: { allowSummaryData: true, maxSummaryRows: 500 } },
+    })
+    expect(await (await app.request('/api/config')).json()).toMatchObject({
+      allowSummaryData: true,
+      maxSummaryRows: 500,
+      defaultAgentFqn: '',
+    })
+  })
+
   it('includes a configured defaultAgentFqn', async () => {
     const app = new Hono()
     registerConfigRoutes(app, {

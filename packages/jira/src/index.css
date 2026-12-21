@@ -1,0 +1,19 @@
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  color: #1a1a1a;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.jira-settings { max-width: 640px; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.jira-settings h1 { font-size: 18px; margin: 0; }
+.jira-settings input[type='text'] { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; }
+.jira-settings fieldset { border: 0; padding: 0 0 0 24px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.jira-settings-row { display: flex; align-items: center; gap: 8px; }
+.jira-settings button { align-self: flex-start; }
+
+/* Forge Custom UI iframes take the document's height, so the chat sets one (see main.tsx). It must be a height, not
+   a min-height: the shell's percentage heights do not resolve against a minimum and would collapse to the composer. */
+html.jira-chat body, html.jira-chat #root { height: max(640px, 100vh); }
+html.jira-chat-gadget body, html.jira-chat-gadget #root { height: max(480px, 100vh); }

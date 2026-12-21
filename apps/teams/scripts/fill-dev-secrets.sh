@@ -12,7 +12,7 @@
 # --silent matters: without it snow sql echoes every statement, secrets included.
 #
 # SNOWFLAKE_SCOPE is api://<SNOWFLAKE_ENTRA_APP_ID>/session:role-any, or .../session:role:<SNOWFLAKE_OAUTH_ROLE>
-# (with any-role mode DISABLE) when SNOWFLAKE_OAUTH_ROLE is set
+# (with any-role mode DISABLE and only an allowed roles list; Snowflake refuses both lists) when SNOWFLAKE_OAUTH_ROLE is set
 # (never api://<OBO_CLIENT_ID>/SESSION:ROLE-ANY, which a local tenant
 # helper may write). ALLOWED_ORIGINS is https://<TAB_BASE_HOST>. AGENT_ALLOW_LIST comes
 # from .env, or [] if unset.
@@ -21,10 +21,10 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
-ENV_FILE="${REPO_ROOT}/apps/teams/.env"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/apps/teams/.env}"
 die() { echo "✗  $*" >&2; exit 1; }
-# shellcheck source=lib/preflight.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/preflight.sh"
+# shellcheck source=../../../scripts/lib/preflight.sh
+source "$REPO_ROOT/scripts/lib/preflight.sh"
 [[ -f "$ENV_FILE" ]] || { echo "no apps/teams/.env found" >&2; exit 1; }
 
 OUT=""
@@ -57,16 +57,9 @@ fi
 
 # Read a key from .env. The `|| true` is load-bearing: under `set -e` a grep that
 # matches nothing exits 1, which fails the assignment and kills the script.
-envval() {
-  local raw
-  raw="$({ grep -iE "^[[:space:]]*$1[[:space:]]*=" "$ENV_FILE" || true; } \
-    | head -1 | sed 's/^[^=]*=[[:space:]]*//' | tr -d '\r' | sed 's/[[:space:]]*$//')"
-  raw="${raw#\"}"
-  raw="${raw%\"}"
-  raw="${raw#\'}"
-  raw="${raw%\'}"
-  printf '%s' "$raw"
-}
+source "$REPO_ROOT/scripts/lib/env.sh"
+# snow_sql: -c, else SNOWFLAKE_CONNECTION from apps/teams/.env, else the snow default connection.
+source "$REPO_ROOT/scripts/lib/snow.sh"
 
 require() {
   local name="$1" value="$2"
@@ -114,9 +107,15 @@ if [[ -n "$SNOWFLAKE_OAUTH_ROLE" ]]; then
     || die "SNOWFLAKE_OAUTH_ROLE must be an unquoted Snowflake identifier"
   SNOWFLAKE_SCOPE="api://${SNOWFLAKE_ENTRA_APP_ID}/session:role:${SNOWFLAKE_OAUTH_ROLE}"
   ANY_ROLE_MODE=DISABLE
+  # Snowflake refuses a non-empty allowed and blocked list on one integration (003521) and refuses UNSET of the
+  # blocked list, so the other list is emptied in the same statement. The allowed list alone excludes the admin roles.
+  ROLES_SQL="EXTERNAL_OAUTH_BLOCKED_ROLES_LIST = ()
+  EXTERNAL_OAUTH_ALLOWED_ROLES_LIST = ($(sql_str "$SNOWFLAKE_OAUTH_ROLE"))"
 else
   SNOWFLAKE_SCOPE="api://${SNOWFLAKE_ENTRA_APP_ID}/session:role-any"
   ANY_ROLE_MODE=ENABLE
+  ROLES_SQL="EXTERNAL_OAUTH_ALLOWED_ROLES_LIST = ()
+  EXTERNAL_OAUTH_BLOCKED_ROLES_LIST = ('ACCOUNTADMIN', 'ORGADMIN', 'SECURITYADMIN', 'SYSADMIN')"
 fi
 AGENT_ALLOW_LIST="${AGENT_ALLOW_LIST:-[]}"
 
@@ -145,6 +144,7 @@ ALTER SECURITY INTEGRATION CORTEX_TEAMS_OAUTH SET
   EXTERNAL_OAUTH_JWS_KEYS_URL = $(sql_str "https://login.microsoftonline.com/${AZURE_TENANT_ID}/discovery/v2.0/keys")
   EXTERNAL_OAUTH_AUDIENCE_LIST = ($(sql_str "api://${SNOWFLAKE_ENTRA_APP_ID}"), $(sql_str "$SNOWFLAKE_ENTRA_APP_ID"))
   EXTERNAL_OAUTH_TOKEN_USER_MAPPING_CLAIM = ('upn')
+  ${ROLES_SQL}
   EXTERNAL_OAUTH_ANY_ROLE_MODE = '${ANY_ROLE_MODE}';
 EOF
 chmod 600 "$OUT"
@@ -158,9 +158,7 @@ echo "  AGENT_ALLOW_LIST=${#AGENT_ALLOW_LIST} chars"
 if [[ "$APPLY" == 1 ]]; then
   command -v snow >/dev/null || die "snow CLI not found on PATH"
   echo "Applying (statements are not echoed); the temp file is removed afterwards."
-  snow_args=(sql --silent --enable-templating none -f "$OUT")
-  [[ -n "$CONN" ]] && snow_args=(sql -c "$CONN" --silent --enable-templating none -f "$OUT")
-  snow "${snow_args[@]}" >/dev/null || die "snow sql failed; temp file removed, re-run to retry"
+  snow_sql --silent -f "$OUT" >/dev/null || die "applying the secrets failed; temp file removed, re-run to retry"
   echo "Applied."
 else
   echo "Wrote a review file (secrets; do not commit). Apply with:"

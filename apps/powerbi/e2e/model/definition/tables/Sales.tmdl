@@ -1,0 +1,45 @@
+table Sales
+	lineageTag: 6f1c2a10-3b7d-4e55-9a01-0000000000a1
+
+	column Region
+		dataType: string
+		lineageTag: 6f1c2a10-3b7d-4e55-9a01-0000000000a2
+		summarizeBy: none
+		sourceColumn: Region
+
+	column Category
+		dataType: string
+		lineageTag: 6f1c2a10-3b7d-4e55-9a01-0000000000a3
+		summarizeBy: none
+		sourceColumn: Category
+
+	column Sales
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1c2a10-3b7d-4e55-9a01-0000000000a4
+		summarizeBy: sum
+		sourceColumn: Sales
+
+	column Discount
+		dataType: double
+		lineageTag: 6f1c2a10-3b7d-4e55-9a01-0000000000a5
+		summarizeBy: none
+		sourceColumn: Discount
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				        type table [Region = text, Category = text, Sales = Int64.Type, Discount = number],
+				        {
+				            {"North", "Hardware", 1200, 0.0},
+				            {"North", "Software", 800, 0.05},
+				            {"South", "Hardware", 950, 0.1},
+				            {"South", "Software", 400, 0.15},
+				            {"East", "Hardware", 700, 0.2},
+				            {"West", "Software", 1500, 0.25}
+				        }
+				    )
+				in
+				    Source

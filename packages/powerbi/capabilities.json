@@ -1,0 +1,198 @@
+{
+  "dataRoles": [
+    {
+      "displayName": "Fields",
+      "name": "fields",
+      "kind": "GroupingOrMeasure"
+    },
+    {
+      "displayName": "Parameters (what-if columns)",
+      "name": "parameters",
+      "kind": "GroupingOrMeasure"
+    },
+    {
+      "displayName": "Drillthrough fields",
+      "name": "drillthrough",
+      "kind": "Grouping"
+    }
+  ],
+  "dataViewMappings": [
+    {
+      "conditions": [
+        {
+          "fields": {
+            "max": 40
+          },
+          "parameters": {
+            "max": 10
+          },
+          "drillthrough": {
+            "max": 5
+          }
+        }
+      ],
+      "table": {
+        "rows": {
+          "select": [
+            {
+              "for": {
+                "in": "fields"
+              }
+            },
+            {
+              "for": {
+                "in": "parameters"
+              }
+            },
+            {
+              "for": {
+                "in": "drillthrough"
+              }
+            }
+          ],
+          "dataReductionAlgorithm": {
+            "top": {
+              "count": 500
+            }
+          }
+        }
+      }
+    }
+  ],
+  "objects": {
+    "agent": {
+      "displayName": "Agent",
+      "properties": {
+        "agentFqn": {
+          "displayName": "Agent (database.schema.name)",
+          "type": {
+            "text": true
+          }
+        }
+      }
+    },
+    "context": {
+      "displayName": "Report context",
+      "properties": {
+        "includeSchema": {
+          "displayName": "Share field names",
+          "type": {
+            "bool": true
+          }
+        },
+        "includeFilters": {
+          "displayName": "Share active filters",
+          "type": {
+            "bool": true
+          }
+        },
+        "includeSelection": {
+          "displayName": "Share selection",
+          "type": {
+            "bool": true
+          }
+        },
+        "includeSummaryData": {
+          "displayName": "Share data rows",
+          "type": {
+            "bool": true
+          }
+        },
+        "maxSummaryRows": {
+          "displayName": "Max rows",
+          "type": {
+            "numeric": true
+          }
+        },
+        "customNotes": {
+          "displayName": "Notes for the agent",
+          "type": {
+            "text": true
+          }
+        },
+        "includeReportContext": {
+          "displayName": "Share report info",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "writeback": {
+      "displayName": "Write-back",
+      "properties": {
+        "applyFilter": {
+          "displayName": "Allow filters",
+          "type": {
+            "bool": true
+          }
+        },
+        "selectMarks": {
+          "displayName": "Allow selecting marks",
+          "type": {
+            "bool": true
+          }
+        },
+        "changeParameter": {
+          "displayName": "Allow what-if changes",
+          "type": {
+            "bool": true
+          }
+        },
+        "openUrl": {
+          "displayName": "Allow opening links",
+          "type": {
+            "bool": true
+          }
+        },
+        "promptApplyFilter": {
+          "displayName": "Ask before applying filters",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "general": {
+      "properties": {
+        "filter": {
+          "type": {
+            "filter": true
+          }
+        }
+      }
+    },
+    "state": {
+      "displayName": "Saved state",
+      "properties": {
+        "threadId": {
+          "displayName": "Thread",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    }
+  },
+  "supportsEmptyDataView": true,
+  "supportsLandingPage": true,
+  "supportsKeyboardFocus": true,
+  "supportsHighlight": true,
+  "suppressDefaultTitle": true,
+  "privileges": [
+    {
+      "name": "WebAccess",
+      "essential": true,
+      "parameters": [
+        "__EDGE_URL__"
+      ]
+    },
+    {
+      "name": "AADAuthentication",
+      "essential": false,
+      "parameters": {
+        "COM": "__AAD_RESOURCE_URI__"
+      }
+    }
+  ]
+}

@@ -22,6 +22,19 @@ Third-party notices
 - jszip (transitive, via deck.gl / loaders.gl) is dual-licensed
   "MIT OR GPL-3.0-or-later". It is used here under its MIT option.
 
+- @resvg/resvg-js and its platform binaries (packages/slack-server and
+  packages/jira-server, used to render chart images) are licensed MPL-2.0. They are
+  used unmodified as npm dependencies and ship in the Slack and Jira server
+  container images. Source:
+  https://github.com/yisibl/resvg-js.
+
+- @forge/bridge and the @forge/egress, @forge/i18n, @forge/manifest and
+  @forge/resolver packages it pulls in (packages/jira) are licensed under the
+  Atlassian Developer Terms
+  (https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/),
+  not an open source license. They are used unmodified as npm dependencies and are
+  not vendored; @forge/bridge is bundled into the Jira Custom UI build.
+
 - Development tooling only: the optional @img/sharp-libvips-* packages pulled in
   by wrangler/miniflare are licensed LGPL-3.0-or-later. They are not bundled into
   or distributed with this project's build outputs.

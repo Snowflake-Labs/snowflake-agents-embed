@@ -1,0 +1,23 @@
+/// What-if parameter: 0% to 50% in 5% steps. Projected Profit reads the selected value.
+table Discount
+	lineageTag: 5a7e0c41-2b6d-4f3a-8c19-000000000100
+
+	measure 'Discount Value' = SELECTEDVALUE('Discount'[Discount], 0)
+		formatString: 0%
+		lineageTag: 5a7e0c41-2b6d-4f3a-8c19-000000000101
+
+	column Discount
+		dataType: double
+		formatString: 0%
+		lineageTag: 5a7e0c41-2b6d-4f3a-8c19-000000000102
+		summarizeBy: none
+		sourceColumn: Discount
+
+	partition Discount = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Discount = number], List.Transform({0..10}, each {_ * 0.05}))
+				in
+				    Source
+

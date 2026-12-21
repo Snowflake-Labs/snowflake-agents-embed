@@ -10,7 +10,7 @@ import { getHostAdapter } from '../host/hostAdapter.js'
  * only supports `thread_id` granularity, not per-turn.
  */
 export async function submitFeedback(snowflakeToken: string, opts: {
-  agentFqn: string
+  agentFqn?: string
   positive: boolean
   feedbackMessage?: string
   categories?: string[]

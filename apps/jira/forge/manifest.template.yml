@@ -1,0 +1,108 @@
+# Forge manifest for Snowflake Agents for Jira (Unofficial). deploy-forge.sh renders this to manifest.yml (gitignored):
+#   REPLACE_APP_ID     the app's UUID from `forge register` (JIRA_FORGE_APP_ARI in apps/jira/.env)
+#   REPLACE_EDGE_HOST  the edge host, e.g. agents-embed-jira.<subdomain>.workers.dev (from JIRA_EDGE_URL)
+# and copies the SPA build (packages/jira/dist) to static/chat. Never commit the rendered file.
+#
+# The app runs no Forge functions. Every module that talks to Snowflake has an endpoint resolver pointing at the
+# edge: invokeRemote('/session/forge') reaches the edge with a Forge Invocation Token (FIT), which the edge verifies.
+# The SPA then streams from the edge directly (fetch.client); Jira calls run as the user through requestJira.
+# The project settings page and the gadget edit view only use requestJira and view.submit, so they need no resolver.
+modules:
+  jira:issuePanel:
+    - key: snowflake-agents-issue-panel
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      title: Snowflake Agent
+      icon: resource:chat;icon.svg
+  jira:issueContext:
+    - key: snowflake-agents-issue-context
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      title: Snowflake Agent
+      label: Snowflake Agent
+  jira:globalPage:
+    - key: snowflake-agents-global-page
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      title: Snowflake Agents
+  jira:projectPage:
+    - key: snowflake-agents-project-page
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      title: Snowflake Agent
+  jira:projectSettingsPage:
+    - key: snowflake-agents-project-settings
+      resource: chat
+      title: Snowflake Agents
+  jira:dashboardGadget:
+    - key: snowflake-agents-gadget
+      title: Snowflake Agent
+      description: Chat with a Snowflake Cortex Agent about the issues a JQL query returns.
+      thumbnail: resource:chat;icon.svg
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      edit:
+        resource: chat
+  # JSM customer portal: off unless the edge and server set JIRA_PORTAL_AUTH_MODE=keypair-service. Customers run
+  # as one restricted portal identity, see only threads they created, and may only comment on their own request.
+  jiraServiceManagement:portalRequestDetail:
+    - key: snowflake-agents-portal
+      resource: chat
+      resolver:
+        endpoint: edge-session
+      title: Ask the Snowflake Agent
+  # Comment bot: Jira delivers these to the edge, which verifies the FIT and forwards to SPCS. The server
+  # answers in a comment only when the app is @mentioned or the comment starts with JIRA_BOT_TRIGGER.
+  trigger:
+    - key: snowflake-agents-comments
+      endpoint: edge-events
+      events:
+        - avi:jira:mentioned:comment
+        - avi:jira:commented:issue
+  endpoint:
+    - key: edge-session
+      remote: snowflake-edge
+      auth:
+        appUserToken:
+          enabled: true
+    - key: edge-events
+      remote: snowflake-edge
+      route:
+        path: /api/jira/events
+      auth:
+        appSystemToken:
+          enabled: true
+remotes:
+  - key: snowflake-edge
+    baseUrl: https://REPLACE_EDGE_HOST
+    operations:
+      - compute
+      - fetch
+resources:
+  - key: chat
+    path: static/chat
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:servicedesk-request
+    - write:servicedesk-request
+  content:
+    styles:
+      - unsafe-inline
+  external:
+    fetch:
+      client:
+        - address: REPLACE_EDGE_HOST
+      backend:
+        - remote: snowflake-edge
+app:
+  id: ari:cloud:ecosystem::app/REPLACE_APP_ID
+  runtime:
+    name: nodejs22.x

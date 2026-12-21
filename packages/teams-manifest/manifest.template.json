@@ -22,6 +22,7 @@
     "outline": "outline.png"
   },
   "accentColor": "#29B5E8",
+  "supportsChannelFeatures": "tier1",
   "staticTabs": [
     {
       "entityId": "agents-tab",
