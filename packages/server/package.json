@@ -17,7 +17,7 @@
     "@snowflake-agents-embed/chat-core": "*",
     "@snowflake-agents-embed/cortex-server": "*",
     "botbuilder": "^4.23",
-    "hono": "^4.6",
+    "hono": "^4.13",
     "jose": "^5.9",
     "tsx": "^4.19"
   },
