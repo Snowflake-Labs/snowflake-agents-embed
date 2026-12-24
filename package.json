@@ -37,7 +37,7 @@
     "@deck.gl/extensions": "9.4.0",
     "@deck.gl/widgets": "9.4.0",
     "image-size": "2.0.4",
-    "axios": "1.20.0",
+    "axios": "1.23.0",
     "fflate": "^0.7.5",
     "@azure/msal-node": {
       "uuid": "^11.1.1"
